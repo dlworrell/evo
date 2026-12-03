@@ -22,7 +22,7 @@ candidate builds, baseline-versus-candidate measurement, optimized patches, or
 product-level replay artifacts.
 
 Those source-to-source product responsibilities are defined separately by the
-draft 1.0 target in `EVO-002-source-optimizer-contract.md`, its EVO-002A
+adopted 1.0 target in `EVO-002-source-optimizer-contract.md`, its EVO-002A
 provider addendum, and `EVO-003-product-command-contract.md`. An EVO-001
 conforming run or compiler-option adapter alone must not be described as an
 optimized C codebase.
