@@ -29,6 +29,7 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 | 9d6517c          | src/javascript/analysis/JavaScriptAnalysisWorker.ts, src/javascript/analysis/JavaScriptStaticCheckpointFile.test.ts | Checkpoint read extracted as readStaticCheckpointFile, with tests (EVO #213)                   | Not offered yet |
 | 129afdd          | src/electron/electronActiveHookDigest.test.ts                                                                       | Tests for the hook digest limit and refusals (EVO #215)                                        | Not offered yet |
 | 9429d61          | bridge/process/ProcessRunTokenReaderTests.swift                                                                     | Swift tests for the procargs parser, observations and sysctl retry, run on macOS CI (EVO #210) | Not offered yet |
+| a722ff6          | package.json, package-lock.json                                                                                     | cross-spawn 7.0.6 to 7.1.2 for GHSA-ghv9-86vm-4v8m (critical; dependency review on EVO #228)   | Not offered yet |
 
 ## Vendored layout
 
@@ -61,7 +62,8 @@ are listed here instead of being edited.
 - **`.github/dependabot.yml` is inert (EVO #198).** Dependabot reads only the
   repository-root file, and EVO has none. Dependency updates for `rea/`
   (`package-lock.json`, `scripts/verify-tools/skills`, `website/requirements.txt`
-  and `.github/actions`) arrive only through an upstream re-ingest. Dependency
+  and `.github/actions`) arrive through an upstream re-ingest. A security fix
+  that cannot wait for one is an REA-Local change in the table above. Dependency
   review still checks every pull request that changes them.
 - **Workflows under `rea/.github/workflows` do not run.** EVO runs the `rea/`
   scope's own checks (ADR-0046 Amendment 1, ADR-0049).
