@@ -6,7 +6,7 @@ Catalyst-File-ID: urn:uuid:5556f035-07e1-482a-8541-60e4e4567bc7
 
 # EVO-002: Source-to-Source C Optimizer Contract
 
-Status: Implemented through the 0.43.0 product command-contract boundary; draft 1.0 target
+Status: Implemented through the 0.43.0 product command-contract boundary; adopted 1.0 target
 Version: 0.43.0
 Owner: EVO
 Governing ADRs: ADR-0016, ADR-0026, ADR-0035, ADR-0036, ADR-0037, ADR-0038, ADR-0039, ADR-0040, ADR-0041, ADR-0042, ADR-0043, ADR-0044, and ADR-0045
@@ -20,7 +20,7 @@ highest-ranked fully verified C source candidate found within the bounded
 search as a reviewable patch and reproducibility package.
 
 This specification defines the product layer above the reusable C17
-evolutionary-search core governed by EVO-001. Nothing in this draft claims that
+evolutionary-search core governed by EVO-001. Nothing in this contract claims that
 the complete source optimizer is implemented in version 0.43.0. This release
 implements strict project ingestion and immutable baselines, normalized
 analysis/hotspot evidence, canonical transformation recipes, the initial AST-
