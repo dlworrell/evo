@@ -156,25 +156,22 @@ function rewriteWebSocketEndpoints(value, server) {
 
 /**
  * Accept only the loopback DevTools origin the verifier started, so the proxy
- * can never be pointed at another host.
+ * can never be pointed at another host. The endpoint must be spelled exactly
+ * http://127.0.0.1:<port> (an optional final slash aside): it is matched as
+ * text, not parsed, so spellings a URL parser would normalize (127.1,
+ * 0x7f000001, 2130706433, a trailing dot, embedded tabs, "?" or "#") and
+ * unparseable values are all refused with the same error.
  */
 function loopbackDevToolsOrigin(endpoint) {
-  const url = new URL(endpoint);
-  if (
-    url.protocol !== "http:" ||
-    url.hostname !== "127.0.0.1" ||
-    !/^[1-9][0-9]{0,4}$/u.test(url.port) ||
-    Number(url.port) > 65_535 ||
-    url.username !== "" ||
-    url.password !== "" ||
-    (url.pathname !== "/" && url.pathname !== "") ||
-    url.search !== "" ||
-    url.hash !== ""
-  )
+  const port =
+    typeof endpoint === "string"
+      ? /^http:\/\/127\.0\.0\.1:([1-9][0-9]{0,4})\/?$/u.exec(endpoint)?.[1]
+      : undefined;
+  if (port === undefined || Number(port) > 65_535)
     throw new Error(
       "Page CDP proxy upstream must be http://127.0.0.1:<port> (the verifier's Chrome)",
     );
-  return { host: `127.0.0.1:${url.port}` };
+  return { host: `127.0.0.1:${port}` };
 }
 
 /** The proxied discovery routes; any other request path is not forwarded. */

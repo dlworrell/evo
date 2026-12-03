@@ -82,6 +82,24 @@ it.each([
   "http://127.0.0.1:9222/json",
   "http://user@127.0.0.1:9222",
   "http://127.0.0.1:9222/?target=x",
+  // SecLists-style loopback spellings a URL parser normalizes (SL-1).
+  "http://127.1:9222",
+  "http://0x7f000001:9222",
+  "http://2130706433:9222",
+  "http://0177.0.0.1:9222",
+  "http://127.0.0.1.:9222",
+  "http://%31%32%37.0.0.1:9222",
+  "HTTP://127.0.0.1:9222",
+  "http:/127.0.0.1:9222",
+  "http://127.0.0.1:09222",
+  "http://127.0.0.1:92\t22",
+  "http://127.0.0.1:9222?",
+  "http://127.0.0.1:9222#",
+  "http://@127.0.0.1:9222",
+  "http://127.0.0.1:9222/..",
+  // Unparseable values get the same refusal, not a TypeError (SL-1).
+  "http://127.0.0.1%00:9222",
+  "file://127.0.0.1:9222",
 ])("refuses an upstream other than loopback DevTools: %s", async (endpoint) => {
   await expect(startPageCdpProxy(endpoint)).rejects.toThrow(
     "Page CDP proxy upstream must be http://127.0.0.1:<port>",
