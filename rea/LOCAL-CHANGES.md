@@ -30,6 +30,8 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 | 129afdd          | src/electron/electronActiveHookDigest.test.ts                                                                       | Tests for the hook digest limit and refusals (EVO #215)                                        | Not offered yet |
 | 9429d61          | bridge/process/ProcessRunTokenReaderTests.swift                                                                     | Swift tests for the procargs parser, observations and sysctl retry, run on macOS CI (EVO #210) | Not offered yet |
 | a722ff6          | package.json, package-lock.json                                                                                     | cross-spawn 7.0.6 to 7.1.2 for GHSA-ghv9-86vm-4v8m (critical; dependency review on EVO #228)   | Not offered yet |
+| 7caadfe          | package.json, package-lock.json                                                                                     | isomorphic-git 1.38.7 to 1.38.8 for GHSA-pvh8-4vwp-j58p (high; dependency review on EVO #228)  | Not offered yet |
+| 229f5d9          | package.json, package-lock.json                                                                                     | ws 8.21.0 to 8.23.0 for GHSA-37g9-w4hg-h9qr (high; npm audit of the same lockfile)             | Not offered yet |
 
 ## Vendored layout
 
