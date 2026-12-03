@@ -1,11 +1,11 @@
 # ADR-0049: Language-Matched Security Checks on Every Change
 
-Status: Proposed
+Status: Accepted
 Date: 2026-11-07 (America/Los_Angeles)
 Owner: EVO
 Builds on: [ADR-0046](ADR-0046-rea-assisted-recovery-and-source-admission.md) Amendment 1 (the `rea/` scope)
 Governed by: [Catylist ADR-0009](https://github.com/dlworrell/Catylist/blob/main/docs/adr/ADR-0009-codeql-assisted-security-review.md) (CodeQL-assisted security review; Accepted)
-Acceptance: takes effect when the owner merges the pull request that adds it
+Acceptance: accepted by the owner on 2026-11-07 (UTC) by merging [EVO #191](https://github.com/dlworrell/evo/pull/191)
 
 ## Context
 

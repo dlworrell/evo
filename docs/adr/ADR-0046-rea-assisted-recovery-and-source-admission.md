@@ -5,7 +5,7 @@ Date: 2026-10-26 (America/Los_Angeles)
 Owner: EVO
 Tracking: [EVO #132](https://github.com/dlworrell/evo/issues/132)
 Acceptance: accepted by Donovan Worrell on 2026-10-31 (owner decision, with Catylist ADR-0015 and EVO-004); acceptance governs the design, not implementation evidence
-Amended: 2026-11-06, Amendment 1 (ingest REA into EVO), proposed in EVO #186; it takes effect when the owner merges that pull request together with the Catylist ADR-0015 amendment (Catylist Code, Law 4)
+Amended: 2026-11-06, Amendment 1 (ingest REA into EVO), accepted by the owner via [EVO #186](https://github.com/dlworrell/evo/pull/186) and the Catylist ADR-0015 amendment ([Catylist #64](https://github.com/dlworrell/Catylist/pull/64)) (Catylist Code, Law 4)
 Upstream authority: Catylist's inventory/ADR-0004/ADR-0006/ADR-0007 and applicable adopted AES obligations
 
 ## Context
@@ -145,8 +145,7 @@ reported by this proposal.
 
 ## Amendment 1 (2026-11-06): ingest REA into EVO
 
-Status: Proposed in EVO #186; it takes effect when the owner merges that pull
-request together with the Catylist ADR-0015 amendment.
+Status: Accepted on 2026-11-06 after the owner merged [EVO #186](https://github.com/dlworrell/evo/pull/186) and the Catylist ADR-0015 amendment ([Catylist #64](https://github.com/dlworrell/Catylist/pull/64)).
 
 ### Context
 
