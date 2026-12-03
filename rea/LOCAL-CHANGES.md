@@ -79,17 +79,15 @@ are listed here instead of being edited.
   and `.github/actions`) arrive through an upstream re-ingest. A security fix
   that cannot wait for one is an REA-Local change in the table above. Dependency
   review still checks every pull request that changes them.
-- **wakaru's webpack 4 testcase keeps its advisories.**
-  `third_party/wakaru/testcases/webpack4/pnpm-lock.yaml` still resolves
-  packages with critical and high advisories, and is left unchanged. It pins
-  the webpack 4, Babel 6 and webpack-cli 2 toolchain that produced the
-  checked-in `dist/` bundle wakaru's Rust tests read, and nothing installs it
-  (EVO runs none of wakaru's workflows, and wakaru's own CI does not install
-  `testcases/`). At its pinned versions `pnpm run build` fails (Babel 6 cannot
-  parse the TypeScript in `src/`), so no override can be checked against the
-  fixture, and babel-traverse 6.26.0 (GHSA-67hx-6x53-jw92, critical) has no
-  patched 6.x release. The bundled path-to-regexp 1.8.0 is part of the
-  fixture itself.
+- **wakaru's webpack 4 testcase has no manifest (b77906e).**
+  `third_party/wakaru/testcases/webpack4/package.json` and `pnpm-lock.yaml`
+  are removed; `src/` and the checked-in `dist/` bundle wakaru's Rust tests
+  read are kept. The lockfile resolved 10 critical and 46 high advisories,
+  nothing installs it (EVO runs none of wakaru's workflows, and wakaru's own
+  CI does not install `testcases/`), and at its pinned versions `pnpm run
+  build` fails (Babel 6 cannot parse the TypeScript in `src/`), so it could
+  not regenerate the fixture. babel-traverse 6.26.0 (GHSA-67hx-6x53-jw92,
+  critical) has no patched 6.x release. Recorded under Divergences.
 - **Workflows under `rea/.github/workflows` do not run.** EVO runs the `rea/`
   scope's own checks (ADR-0046 Amendment 1, ADR-0049).
 
@@ -97,5 +95,6 @@ are listed here instead of being edited.
 
 Paths where EVO has stopped taking upstream changes (owner decision).
 
-| Path | Date | Reason | Last upstream commit taken |
-| ---- | ---- | ------ | -------------------------- |
+| Path                                                                                                     | Date       | Reason                                                                                                                           | Last upstream commit taken        |
+| -------------------------------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| third_party/wakaru/testcases/webpack4/package.json, third_party/wakaru/testcases/webpack4/pnpm-lock.yaml | 2026-12-03 | Removed (b77906e): unbuildable webpack 4 / Babel 6 fixture toolchain with unfixable critical advisories; `src/` and `dist/` kept | wakaru at the `UPSTREAM.json` pin |
