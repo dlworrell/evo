@@ -2,6 +2,6 @@
   "private": true,
   "devDependencies": {
     "rollup": "^4.62.2",
-    "@rollup/plugin-terser": "^0.4.4"
+    "@rollup/plugin-terser": "1.0.0"
   }
 }

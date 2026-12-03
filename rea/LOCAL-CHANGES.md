@@ -33,6 +33,17 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 | 7caadfe          | package.json, package-lock.json                                                                                     | isomorphic-git 1.38.7 to 1.38.8 for GHSA-pvh8-4vwp-j58p (high; dependency review on EVO #228)  | Not offered yet |
 | 229f5d9          | package.json, package-lock.json                                                                                     | ws 8.21.0 to 8.23.0 for GHSA-37g9-w4hg-h9qr (high; npm audit of the same lockfile)             | Not offered yet |
 | 046070c          | scripts/verify-tools/skills/package.json, scripts/verify-tools/skills/package-lock.json                             | tar 7.5.22 to 8.0.2 by override for node-tar advisories (high; dependency review on EVO #228)  | Not offered yet |
+| ad52bca          | third_party/wakaru/crates/core/tests/bundles/metro-gen/package.json, package-lock.json                              | browserslist 4.28.7, image-size 2.0.3, ws 7.5.14 by override (high; npm audit)                 | Not offered yet |
+| d984c6c          | third_party/wakaru/crates/core/tests/bundles/rollup-gen/package.json, package-lock.json                             | @rollup/plugin-terser 1.0.0 for serialize-javascript GHSA-5c6j-r48x-rmvq (high; npm audit)     | Not offered yet |
+| 4a777f3          | third_party/wakaru/crates/core/tests/bundles/vite-gen/package.json, package-lock.json                               | vite 6.4.6, postcss, nanoid, source-map-js by override (high; npm audit)                       | Not offered yet |
+| a4d8063          | third_party/wakaru/docs-site/examples/shop-demo/package.json, package-lock.json                                     | cross-spawn 7.1.2 by override for GHSA-ghv9-86vm-4v8m (critical; npm audit)                    | Not offered yet |
+| b0533a1          | third_party/wakaru/docs-site/package.json, package-lock.json                                                        | next 16.4.5 and patched transitives (critical; npm audit)                                      | Not offered yet |
+| 85293d2          | third_party/wakaru/playground/package.json, package-lock.json                                                       | vite 6.4.6, browserslist, postcss, nanoid, source-map-js by override (high; npm audit)         | Not offered yet |
+| 4a3e483          | third_party/wakaru/testcases/browserify/package.json, pnpm-lock.yaml                                                | pnpm.overrides for pbkdf2, sha.js, elliptic, shell-quote and others (critical; pnpm audit)     | Not offered yet |
+| 21a6a53          | third_party/wakaru/testcases/webpack5/package.json, pnpm-lock.yaml                                                  | pnpm.overrides for cross-spawn, browserslist, terser-webpack-plugin (critical; pnpm audit)     | Not offered yet |
+| 72e8e11          | third_party/wakaru/Cargo.lock                                                                                       | url 2.5.9 for RUSTSEC-2026-0592 (cargo audit)                                                  | Not offered yet |
+| 23eaf30          | third_party/unblob/Cargo.lock, third_party/unblob/rust/Cargo.toml                                                   | pyo3 0.29.0 for GHSA-36hh-v3qg-5jq4 (high) and crossbeam-epoch 0.9.20 (cargo audit)            | In upstream     |
+| 6aaed5f          | third_party/unblob/pyproject.toml, third_party/unblob/uv.lock                                                       | cryptography 50.0.0, pillow 13.0.0, certifi and others (critical; OSV)                         | Not offered yet |
 
 ## Vendored layout
 
@@ -68,6 +79,17 @@ are listed here instead of being edited.
   and `.github/actions`) arrive through an upstream re-ingest. A security fix
   that cannot wait for one is an REA-Local change in the table above. Dependency
   review still checks every pull request that changes them.
+- **wakaru's webpack 4 testcase keeps its advisories.**
+  `third_party/wakaru/testcases/webpack4/pnpm-lock.yaml` still resolves
+  packages with critical and high advisories, and is left unchanged. It pins
+  the webpack 4, Babel 6 and webpack-cli 2 toolchain that produced the
+  checked-in `dist/` bundle wakaru's Rust tests read, and nothing installs it
+  (EVO runs none of wakaru's workflows, and wakaru's own CI does not install
+  `testcases/`). At its pinned versions `pnpm run build` fails (Babel 6 cannot
+  parse the TypeScript in `src/`), so no override can be checked against the
+  fixture, and babel-traverse 6.26.0 (GHSA-67hx-6x53-jw92, critical) has no
+  patched 6.x release. The bundled path-to-regexp 1.8.0 is part of the
+  fixture itself.
 - **Workflows under `rea/.github/workflows` do not run.** EVO runs the `rea/`
   scope's own checks (ADR-0046 Amendment 1, ADR-0049).
 
