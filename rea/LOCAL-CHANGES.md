@@ -32,6 +32,7 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 | a722ff6          | package.json, package-lock.json                                                                                     | cross-spawn 7.0.6 to 7.1.2 for GHSA-ghv9-86vm-4v8m (critical; dependency review on EVO #228)   | Not offered yet |
 | 7caadfe          | package.json, package-lock.json                                                                                     | isomorphic-git 1.38.7 to 1.38.8 for GHSA-pvh8-4vwp-j58p (high; dependency review on EVO #228)  | Not offered yet |
 | 229f5d9          | package.json, package-lock.json                                                                                     | ws 8.21.0 to 8.23.0 for GHSA-37g9-w4hg-h9qr (high; npm audit of the same lockfile)             | Not offered yet |
+| 046070c          | scripts/verify-tools/skills/package.json, scripts/verify-tools/skills/package-lock.json                             | tar 7.5.22 to 8.0.2 by override for node-tar advisories (high; dependency review on EVO #228)  | Not offered yet |
 
 ## Vendored layout
 
