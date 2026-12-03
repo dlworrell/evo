@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, connect } from "node:net";
 
 import { afterEach, expect, it } from "vitest";
 
@@ -16,7 +16,13 @@ async function fakeDevTools(): Promise<{
   readonly paths: string[];
 }> {
   const paths: string[] = [];
-  const server = createServer((request, response) => {
+  const server = createServer();
+  // Record page-socket upgrades the proxy forwards, then hang up.
+  server.on("upgrade", (request, socket) => {
+    paths.push(request.url ?? "");
+    socket.destroy();
+  });
+  server.on("request", (request, response) => {
     paths.push(request.url ?? "");
     const port = (server.address() as AddressInfo).port;
     const page = {
@@ -104,4 +110,38 @@ it.each([
   await expect(startPageCdpProxy(endpoint)).rejects.toThrow(
     "Page CDP proxy upstream must be http://127.0.0.1:<port>",
   );
+});
+
+const upgrade = (endpoint: string, path: string): Promise<void> =>
+  new Promise((resolve) => {
+    const socket = connect(Number(new URL(endpoint).port), "127.0.0.1");
+    const done = (): void => {
+      socket.destroy();
+      resolve();
+    };
+    socket.setTimeout(500, done);
+    socket.on("error", done);
+    socket.on("close", done);
+    socket.write(
+      `GET ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n`,
+    );
+  });
+
+it("forwards a page socket only for a plain page id, never a dot segment (SL-2)", async () => {
+  const upstream = await fakeDevTools();
+  const proxy = await startPageCdpProxy(upstream.endpoint);
+  cleanups.push(() => proxy.close());
+  for (const path of [
+    "/devtools/page/..",
+    "/devtools/page/.",
+    "/devtools/page/.bash_history",
+    "/devtools/page/a.b",
+    "/devtools/page/%2e%2e",
+    "/devtools/page/ABC123/..",
+    "/devtools/browser/XYZ",
+    "/devtools/page/ABC123",
+  ])
+    await upgrade(proxy.endpoint, path);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(upstream.paths).toEqual(["/devtools/page/ABC123"]);
 });

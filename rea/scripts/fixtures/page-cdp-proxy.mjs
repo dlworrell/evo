@@ -40,7 +40,7 @@ export async function startPageCdpProxy(devToolsEndpoint) {
   });
   const webSockets = new WebSocketServer({ noServer: true });
   server.on("upgrade", (request, socket, head) => {
-    const pageId = /^\/devtools\/page\/([A-Za-z0-9._-]+)$/u.exec(
+    const pageId = /^\/devtools\/page\/([A-Za-z0-9_-]+)$/u.exec(
       request.url ?? "",
     )?.[1];
     if (pageId === undefined) {
