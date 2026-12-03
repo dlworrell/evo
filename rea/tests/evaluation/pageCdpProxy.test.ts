@@ -1,0 +1,89 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+
+import { afterEach, expect, it } from "vitest";
+
+import { startPageCdpProxy } from "../../scripts/fixtures/page-cdp-proxy.mjs";
+
+const cleanups: (() => Promise<void>)[] = [];
+
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
+
+async function fakeDevTools(): Promise<{
+  readonly endpoint: string;
+  readonly paths: string[];
+}> {
+  const paths: string[] = [];
+  const server = createServer((request, response) => {
+    paths.push(request.url ?? "");
+    const port = (server.address() as AddressInfo).port;
+    const page = {
+      type: "page",
+      webSocketDebuggerUrl: `ws://127.0.0.1:${String(port)}/devtools/page/ABC123`,
+    };
+    const body =
+      request.url === "/json/list"
+        ? [page]
+        : request.url === "/json/version"
+          ? {
+              Browser: "Fixture",
+              webSocketDebuggerUrl: `ws://127.0.0.1:${String(port)}/devtools/browser/XYZ`,
+            }
+          : undefined;
+    if (body === undefined) {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(body));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  cleanups.push(
+    () =>
+      new Promise<void>((resolve, reject) =>
+        server.close((error) =>
+          error === undefined ? resolve() : reject(error),
+        ),
+      ),
+  );
+  const port = (server.address() as AddressInfo).port;
+  return { endpoint: `http://127.0.0.1:${String(port)}`, paths };
+}
+
+it("forwards only the discovery routes to the verifier's DevTools endpoint", async () => {
+  const upstream = await fakeDevTools();
+  const proxy = await startPageCdpProxy(upstream.endpoint);
+  cleanups.push(() => proxy.close());
+
+  const version = (await (
+    await fetch(`${proxy.endpoint}/json/version`)
+  ).json()) as { webSocketDebuggerUrl: string };
+  expect(version.webSocketDebuggerUrl).toBe(
+    `${proxy.endpoint.replace(/^http/u, "ws")}/devtools/page/ABC123`,
+  );
+  expect(
+    await Promise.all(
+      ["/json/list?x=1", "/json/protocol", "//example.com/json/list"].map(
+        async (path) => (await fetch(`${proxy.endpoint}${path}`)).status,
+      ),
+    ),
+  ).toEqual([404, 404, 404]);
+  expect(upstream.paths).toEqual(["/json/version", "/json/list"]);
+});
+
+it.each([
+  "http://example.com:9222",
+  "http://localhost:9222",
+  "http://10.0.0.1:9222",
+  "https://127.0.0.1:9222",
+  "http://127.0.0.1",
+  "http://127.0.0.1:9222/json",
+  "http://user@127.0.0.1:9222",
+  "http://127.0.0.1:9222/?target=x",
+])("refuses an upstream other than loopback DevTools: %s", async (endpoint) => {
+  await expect(startPageCdpProxy(endpoint)).rejects.toThrow(
+    "Page CDP proxy upstream must be http://127.0.0.1:<port>",
+  );
+});
