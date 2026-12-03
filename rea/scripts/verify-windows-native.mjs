@@ -137,6 +137,12 @@ const environment = Object.entries(process.env)
 const quote = (value) =>
   `"${value.replace(/(\\*)"/gu, '$1$1\\"').replace(/(\\+)$/u, "$1$1")}"`;
 const delay = () => new Promise((resolve) => setTimeout(resolve, 25));
+// Swap only the first backslash, so the path keeps both separators. This tests
+// mixed-separator admission; it is not escaping.
+function mixedSeparatorPath(path) {
+  const index = path.indexOf("\\");
+  return index < 0 ? path : `${path.slice(0, index)}/${path.slice(index + 1)}`;
+}
 const exists = (path) =>
   access(path).then(
     () => true,
@@ -249,7 +255,7 @@ process.stdout.write(JSON.stringify({executable:basename(process.execPath),abiVe
   try {
     for (const requested of [
       source.replaceAll("\\", "/"),
-      source.replace(/\\/u, "/"),
+      mixedSeparatorPath(source),
     ]) {
       const admitted = native.call("open", [requested]);
       try {
@@ -344,7 +350,7 @@ process.stdout.write(JSON.stringify({executable:basename(process.execPath),abiVe
   assert.equal(await exists(driveRootRuntime.path), false);
   report.controls.driveRootRuntimeParent = true;
   const snapshotOwner = WindowsPrivateRuntime.create(
-    workspace.replace(/\\/u, "/"),
+    mixedSeparatorPath(workspace),
     "single-flight-",
   );
   try {
