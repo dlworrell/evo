@@ -298,6 +298,30 @@
   "submodules_not_ingested": [],
   "vendored_engines": [
     {
+      "path": "third_party/evmole/evmole",
+      "repository": "https://github.com/cdump/evmole.git",
+      "release": "0.9.3",
+      "commit": "0409707c2efef11a9043f9b4505cad5719054a7e",
+      "pin_source": "third_party/evmole/README.md",
+      "tree_sha256": "e55315133bc9e6ba37c2135479ff266af110062945ea29a5d712128504ff1fce",
+      "file_count": 135,
+      "license_files": ["LICENSE"],
+      "submodules": [
+        {
+          "path": "benchmark/datasets",
+          "commit": "65fe45409ffa8e5c4b74c5a0620b30c896f09df9",
+          "url": "https://github.com/cdump/evmole-datasets.git",
+          "vendored": false
+        }
+      ],
+      "excluded": {
+        "patterns": ["benchmark"],
+        "count": 46,
+        "bytes": 326400,
+        "reason": "Deliberately excluded: the benchmark harness that compares EVMole with other tools (their adapters and Cargo lockfiles) and needs the evmole-datasets submodule; it is not part of building or testing EVMole. To get them, clone https://github.com/cdump/evmole.git at 0409707c2efef11a9043f9b4505cad5719054a7e and copy the files matching patterns into rea/third_party/evmole/evmole."
+      }
+    },
+    {
       "path": "third_party/pwndbg/pwndbg",
       "repository": "https://github.com/pwndbg/pwndbg.git",
       "release": "2026.09.15",
