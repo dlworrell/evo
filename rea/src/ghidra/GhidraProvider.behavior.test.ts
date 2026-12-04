@@ -1924,6 +1924,12 @@ describe("Ghidra failures during cancellation cleanup", () => {
         message:
           "Ghidra's Java regex engine exhausted its stack while matching pattern (a+)+$.",
       },
+      {
+        remoteCode: "regex_search_timed_out",
+        projectedCode: "resource_constraint",
+        message:
+          "Regex search timed out: Ghidra's Java regex engine spent more than 10 seconds matching one value against pattern (.*a){12}x (likely catastrophic backtracking).",
+      },
     ].flatMap((entry) => [
       { ...entry, cancelled: false, cleanupFailed: false },
       { ...entry, cancelled: true, cleanupFailed: false },
@@ -1963,13 +1969,16 @@ describe("Ghidra failures during cancellation cleanup", () => {
         { REA_GHIDRA_DECOMPILE_TIMEOUT_SECONDS: "5" },
       );
       const client = await createElfClient(ghidra);
-      const result =
-        remoteCode === "regex_stack_exhausted"
-          ? await client.execute("search_procedures", { pattern: "(a+)+$" })
-          : await client.execute("procedure_pseudo_code", {
-              procedure: "main",
-            });
+      const result = remoteCode.startsWith("regex_")
+        ? await client.execute("search_procedures", { pattern: "(a+)+$" })
+        : await client.execute("procedure_pseudo_code", {
+            procedure: "main",
+          });
       if (result.ok) throw new Error("Expected the observed remote failure");
+      if (!cleanupFailed && remoteCode.startsWith("regex_"))
+        expect(result.error).toMatchObject({
+          resource: remoteCode === "regex_search_timed_out" ? "cpu" : "memory",
+        });
       const projected = projectAnalysisError(result.error);
       expect(projected.code).toBe(
         cleanupFailed ? "cleanup_incomplete" : projectedCode,
@@ -1988,7 +1997,7 @@ describe("Ghidra failures during cancellation cleanup", () => {
         expect(invocation).not.toContain(retained);
       if (!cancelled) {
         expect(projected.message).toContain(
-          remoteCode === "regex_stack_exhausted"
+          remoteCode.startsWith("regex_")
             ? "remain available"
             : "remains usable",
         );

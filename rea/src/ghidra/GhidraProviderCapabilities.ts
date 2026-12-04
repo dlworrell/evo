@@ -49,7 +49,7 @@ const stringInventoryLimitation =
   "Only Ghidra-defined string Data is observed; packed or undefined string bytes may be absent. Completeness applies to that inventory, and an empty search does not establish that text is absent from the artifact. If an address is known, use read_bytes and xrefs to inspect bytes and references.";
 
 const searchLimitation =
-  "Regex mode uses Java Pattern semantics. Matcher or compiler stack exhaustion returns a resource constraint without closing the session; literal mode avoids regex recursion and returns complete matching values.";
+  "Regex mode uses Java Pattern semantics. Matcher or compiler stack exhaustion, or a regex match that runs longer than 10 seconds on one value, returns a resource constraint without closing the session; literal mode avoids regex recursion and returns complete matching values.";
 
 /** Attached to an empty xrefs result: absence of resolved references is not proof. */
 export const ghidraEmptyXrefsLimitation =

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createOpenAiModelFixture } from "./verify/clients/model-fixture.mjs";
+import { evidenceReadCommand } from "./verify/clients/evidence-read-command.mjs";
 import {
   mkdir,
   writeFile,
@@ -322,15 +323,8 @@ await withVerifierCleanup(async () => {
               (await realpath(runtime)) + sep,
             ),
           );
-          const script = `const fs=require('node:fs');const e=JSON.parse(fs.readFileSync(${JSON.stringify(artifactPath)},'utf8'));console.log(JSON.stringify({REA_CLIENT_FIXTURE:JSON.stringify(e.normalized_result).includes('REA_CLIENT_FIXTURE'),evidence_id:e.evidence_id,graph_nodes:e.normalized_result.graph.nodes.length}));`;
-          // Keep paths and JSON quotes out of shell syntax on Windows and POSIX.
-          const encodedScript = Buffer.from(script).toString("base64");
-          const nodeCommand =
-            process.platform === "win32"
-              ? "node"
-              : `'${process.execPath.replaceAll("'", "'\"'\"'")}'`;
           message = call(shell.name, {
-            command: `${nodeCommand} -e "eval(Buffer.from('${encodedScript}','base64').toString('utf8'))"`,
+            command: evidenceReadCommand(artifactPath),
             description:
               "Read the complete saved REA Evidence and verify the fixture facts.",
           });
