@@ -12,8 +12,8 @@ enum {
 
 _Static_assert(
     _Generic(((evo_generation_result_view_t *)0)->best_genome,
-    const void *: 1,
-    default: 0),
+        const void *: 1,
+        default: 0),
     "the observer must expose only a const genome view");
 
 typedef struct evolution_context {

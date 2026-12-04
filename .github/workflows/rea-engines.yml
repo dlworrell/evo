@@ -1,0 +1,417 @@
+name: REA engines
+
+# Builds REA's vendored third-party engines (rea/third_party/) from source and
+# runs every security and bug check against them (EVO ADR-0049 Amendment 1;
+# docs/engineering/REA-ENGINES-CI.md). Per engine: build, the engine's own
+# tests, dependency audits, CodeQL with a real build where the language has
+# one, SecLists-driven hostile input and the engine's own fuzz targets.
+#
+# Everything is driven by tools/rea_engines/engines.toml. The matrices below
+# come from it, so an engine is added by adding a manifest entry, not by
+# editing this file.
+#
+# Ratchet (Catylist ADR-0007 §2.5, ADR-0009): the manifest's `mode` is the one
+# switch. In report-only the aggregate job `rea-engines` reports every result
+# and never fails on findings or indeterminate results; in enforce it fails
+# unless every check of every engine passes. It is not a required check yet.
+#
+# Engines run third-party build scripts and tests: hosted runners, a read-only
+# token, no secrets, never pull_request_target.
+
+on:
+  pull_request:
+    # main and fitment: every pull request (promotion and release PRs).
+    # dev-daily: only when engine sources, the manifest or this workflow
+    # change; the plan job decides, so `rea-engines` still reports.
+    branches: [main, fitment, dev-daily]
+  schedule:
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      mutation_policy:
+        description: What to do with findings
+        type: choice
+        default: report-only
+        options: [report-only, create-issues]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rea-engines-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REA_ENGINES_RESULTS_ROOT: rea-engines-results
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      reason: ${{ steps.plan.outputs.reason }}
+      engines: ${{ steps.plan.outputs.engines }}
+      codeql: ${{ steps.plan.outputs.codeql }}
+      fuzz: ${{ steps.plan.outputs.fuzz }}
+      has_engines: ${{ steps.plan.outputs.has_engines }}
+      has_codeql: ${{ steps.plan.outputs.has_codeql }}
+      has_fuzz: ${{ steps.plan.outputs.has_fuzz }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Unit tests for the engine tooling
+        run: python3 -m unittest discover -s tools/rea_engines -p 'test_*.py'
+      - name: Validate the manifest against the vendored tree
+        run: python3 tools/rea_engines/rea_engines.py validate
+      - id: plan
+        name: Plan the matrices
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          python3 tools/rea_engines/rea_engines.py plan --event "$EVENT" --base-ref "$BASE_REF" \
+            --base "$BASE" --head "$HEAD_SHA" | tee -a "$GITHUB_OUTPUT"
+
+  engine:
+    name: Engine (${{ matrix.engine }})
+    needs: plan
+    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.has_engines == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.engines) }}
+    env:
+      ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Work directory on the runner's larger disk
+        run: |
+          set -euo pipefail
+          if sudo -n mkdir -p /mnt/rea-engines && sudo -n chown "$(id -u):$(id -g)" /mnt/rea-engines; then
+            echo "REA_ENGINES_WORK=/mnt/rea-engines" >> "$GITHUB_ENV"
+          else
+            echo "REA_ENGINES_WORK=$RUNNER_TEMP/rea-engines" >> "$GITHUB_ENV"
+          fi
+          df -h / /mnt || true
+      - if: matrix.node != ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - if: matrix.uv != ''
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ matrix.uv }}
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+          cache-dependency-glob: ${{ matrix.path }}/uv.lock
+      - if: matrix.java != ''
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - if: matrix.gradle != ''
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: ${{ matrix.gradle }}
+      - if: matrix.rust != ''
+        name: Cache the cargo registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: rea-engines-cargo-${{ matrix.engine }}-${{ matrix.rust }}-${{ hashFiles(format('{0}/**/Cargo.lock', matrix.path)) }}
+          restore-keys: rea-engines-cargo-${{ matrix.engine }}-${{ matrix.rust }}-
+      - if: matrix.cargo_locks != ''
+        name: Cache cargo-audit
+        id: audit-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rea-engines-tools
+          key: rea-engines-cargo-audit-0.23.0-${{ runner.os }}
+      - if: matrix.cargo_locks != '' && steps.audit-cache.outputs.cache-hit != 'true'
+        name: Install cargo-audit 0.23.0
+        timeout-minutes: 20
+        run: cargo install cargo-audit --version 0.23.0 --locked --root ~/.rea-engines-tools
+      - if: matrix.cargo_locks != ''
+        run: echo "$HOME/.rea-engines-tools/bin" >> "$GITHUB_PATH"
+      - name: Pinned toolchains and system packages (engines.toml)
+        timeout-minutes: 30
+        run: python3 tools/rea_engines/rea_engines.py setup "$ENGINE"
+      - name: Pinned SecLists corpus
+        # A missing corpus makes the hostile check indeterminate, never a pass.
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python3 tools/ci_security/seclists.py fetch
+      - name: Build from source
+        timeout-minutes: 60
+        run: python3 tools/rea_engines/rea_engines.py check "$ENGINE" build
+      - name: The engine's own tests
+        if: ${{ !cancelled() }}
+        timeout-minutes: 75
+        run: python3 tools/rea_engines/rea_engines.py check "$ENGINE" test
+      - name: Dependency audits
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        run: python3 tools/rea_engines/rea_engines.py check "$ENGINE" audit
+      - name: Hostile input
+        if: ${{ !cancelled() }}
+        timeout-minutes: 45
+        run: python3 tools/rea_engines/rea_engines.py check "$ENGINE" hostile
+      - name: Disk use
+        if: always()
+        run: df -h / /mnt || true
+      - name: Keep results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rea-engines-results-engine-${{ matrix.engine }}
+          path: rea-engines-results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  fuzz:
+    name: Fuzz (${{ matrix.target }})
+    needs: plan
+    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.has_fuzz == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.fuzz) }}
+    env:
+      ENGINE: ${{ matrix.engine }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "REA_ENGINES_WORK=$RUNNER_TEMP/rea-engines" >> "$GITHUB_ENV"
+      - if: matrix.uv != ''
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ matrix.uv }}
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+          cache-dependency-glob: ${{ matrix.path }}/uv.lock
+      - if: matrix.rust != ''
+        name: Cache the cargo registry and fuzz tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: rea-engines-fuzz-${{ matrix.target }}-${{ matrix.rust_nightly }}-${{ hashFiles(format('{0}/**/Cargo.lock', matrix.path)) }}
+          restore-keys: rea-engines-fuzz-${{ matrix.target }}-${{ matrix.rust_nightly }}-
+      - name: Pinned toolchains (engines.toml)
+        timeout-minutes: 15
+        run: python3 tools/rea_engines/rea_engines.py setup "$ENGINE" --no-system
+      - name: Pinned SecLists seed corpus
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python3 tools/ci_security/seclists.py fetch
+      - name: Prepare the engine (build into a scratch result)
+        # The engine job reports the build; this one only prepares the fuzzer's
+        # environment, so its result goes to a directory that is not uploaded.
+        timeout-minutes: 30
+        run: python3 tools/rea_engines/rea_engines.py --results "$RUNNER_TEMP/prepare" check "$ENGINE" build
+      - name: Fuzz for a bounded time
+        timeout-minutes: 40
+        run: python3 tools/rea_engines/rea_engines.py check "$ENGINE" "fuzz:$TARGET"
+      - name: Keep results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rea-engines-results-fuzz-${{ matrix.target }}
+          path: rea-engines-results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  codeql:
+    name: CodeQL (${{ matrix.engine }}, ${{ matrix.language }})
+    needs: plan
+    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.has_codeql == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.codeql) }}
+    env:
+      ENGINE: ${{ matrix.engine }}
+      LANGUAGE: ${{ matrix.language }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: echo "REA_ENGINES_WORK=$RUNNER_TEMP/rea-engines" >> "$GITHUB_ENV"
+      - if: matrix.java != ''
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - if: matrix.gradle != ''
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: ${{ matrix.gradle }}
+      - name: Pinned toolchains (engines.toml)
+        timeout-minutes: 15
+        run: python3 tools/rea_engines/rea_engines.py setup "$ENGINE" --no-system
+      - if: matrix.rust != ''
+        # The Rust extractor runs cargo in the engine's directory; use the pin.
+        run: echo "RUSTUP_TOOLCHAIN=${{ matrix.rust }}" >> "$GITHUB_ENV"
+      - name: CodeQL configuration for this engine
+        run: python3 tools/rea_engines/rea_engines.py codeql-config "$ENGINE" "$LANGUAGE" > rea-engines-codeql.yml
+      - id: init
+        continue-on-error: true
+        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          tools: https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.2/codeql-bundle-linux64.tar.gz
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build_mode }}
+          source-root: ${{ matrix.path }}
+          config-file: ./rea-engines-codeql.yml
+      - id: build
+        if: steps.init.outcome == 'success' && matrix.build_mode == 'manual'
+        continue-on-error: true
+        name: Build for CodeQL (manual build mode)
+        timeout-minutes: 45
+        run: python3 tools/rea_engines/rea_engines.py codeql-build "$ENGINE" "$LANGUAGE"
+      - id: analyze
+        if: steps.init.outcome == 'success' && steps.build.outcome != 'failure'
+        continue-on-error: true
+        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          category: /rea-engines/${{ matrix.engine }}/${{ matrix.language }}
+          # Report-only: results stay in the SARIF artifact and the job
+          # summary; uploading to code scanning is part of the ratchet.
+          upload: never
+          output: sarif-results
+      - name: Result
+        if: always()
+        env:
+          OUTCOME: ${{ steps.analyze.outcome }}
+        run: python3 tools/rea_engines/rea_engines.py codeql-report "$ENGINE" "$LANGUAGE" --sarif sarif-results --outcome "$OUTCOME"
+      - name: Keep results and SARIF (Catylist ADR-0009 decision 5)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rea-engines-results-codeql-${{ matrix.engine }}-${{ matrix.language }}
+          path: |
+            rea-engines-results/
+            sarif-results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  rea-engines:
+    name: rea-engines
+    needs: [plan, engine, fuzz, codeql]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Collect results
+        if: needs.plan.outputs.run == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: rea-engines-results-*
+          path: collected
+      - name: Overall result (mode from engines.toml)
+        env:
+          PLAN: ${{ needs.plan.result }}
+          RUN: ${{ needs.plan.outputs.run }}
+          REASON: ${{ needs.plan.outputs.reason }}
+        run: |
+          set -euo pipefail
+          if [[ "$PLAN" != success ]]; then
+            echo "::error::The plan job did not succeed ($PLAN): the manifest or the engine tooling is broken, so nothing was checked."
+            exit 1
+          fi
+          mkdir -p rea-engines-results
+          shopt -s nullglob
+          # An artifact uploaded from one directory holds that directory's
+          # contents; one uploaded from two holds both directories.
+          for dir in collected/*/; do
+            name="$(basename "$dir")"
+            if [[ -d "$dir/rea-engines-results" || -d "$dir/sarif-results" ]]; then
+              if [[ -d "$dir/rea-engines-results" ]]; then cp -R "$dir/rea-engines-results/." rea-engines-results/; fi
+              if [[ -d "$dir/sarif-results" ]]; then mkdir -p "report/sarif/$name"; cp -R "$dir/sarif-results/." "report/sarif/$name/"; fi
+            else
+              cp -R "$dir." rea-engines-results/
+            fi
+          done
+          if [[ "$RUN" == true ]]; then
+            python3 tools/rea_engines/rea_engines.py aggregate --out report --summary "$GITHUB_STEP_SUMMARY"
+          else
+            python3 tools/rea_engines/rea_engines.py aggregate --out report --summary "$GITHUB_STEP_SUMMARY" --skipped "$REASON"
+          fi
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rea-engines-report
+          path: |
+            report/
+            rea-engines-results/
+          if-no-files-found: warn
+          retention-days: 90
+
+  issues:
+    # Project Zero's opt-in mutation policy: findings become issues only when a
+    # person asks for it on a manual run.
+    name: Open issues for findings
+    needs: rea-engines
+    if: github.event_name == 'workflow_dispatch' && inputs.mutation_policy == 'create-issues'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rea-engines-report
+          path: downloaded
+      - name: One issue per engine with findings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 tools/rea_engines/rea_engines.py issues --report downloaded/report/report.json --out issues --run-url "$RUN_URL"
+          shopt -s nullglob
+          for body in issues/*.md; do
+            title="$(head -n 1 "$body" | sed 's/^# //')"
+            existing="$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+              --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)"
+            if [[ -n "$existing" ]]; then
+              gh issue comment "$existing" --body-file "$body"
+            else
+              gh issue create --title "$title" --body-file "$body"
+            fi
+          done
