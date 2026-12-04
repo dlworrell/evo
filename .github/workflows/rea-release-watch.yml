@@ -78,6 +78,7 @@ jobs:
       outcome: ${{ steps.outcome.outputs.outcome }}
       title: ${{ steps.reingest.outputs.title }}
       base_sha: ${{ steps.base.outputs.sha }}
+      rea_tree: ${{ steps.base.outputs.rea_tree }}
       patch_sha256: ${{ steps.patch.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,7 +86,9 @@ jobs:
           ref: ${{ env.BASE_BRANCH }}
           persist-credentials: false
       - id: base
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "rea_tree=$(git rev-parse HEAD:rea)" >> "$GITHUB_OUTPUT"
       - name: Rebuild rea/ at the tag (git and Python only; no upstream code runs)
         id: reingest
         env:
@@ -144,9 +147,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      # The default branch, not a job output: the patch touches only rea/, and
+      # the next step refuses it unless rea/ is still the tree it was built on.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.reingest.outputs.base_sha }}
+          ref: ${{ env.BASE_BRANCH }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -155,8 +160,13 @@ jobs:
       - name: Apply the hashed patch
         env:
           PATCH_SHA256: ${{ needs.reingest.outputs.patch_sha256 }}
+          REA_TREE: ${{ needs.reingest.outputs.rea_tree }}
         run: |
           set -euo pipefail
+          if [[ "$(git rev-parse HEAD:rea)" != "$REA_TREE" ]]; then
+            echo "rea/ on ${BASE_BRANCH} changed after the re-ingest was built; the next run rebuilds it." >&2
+            exit 1
+          fi
           echo "$PATCH_SHA256  $RUNNER_TEMP/in/rea-release.patch" | sha256sum -c -
           git apply --index --binary "$RUNNER_TEMP/in/rea-release.patch"
           bash rea/ci/check-upstream.sh
@@ -164,8 +174,17 @@ jobs:
         with:
           node-version-file: rea/.nvmrc
           package-manager-cache: false
-      - name: npm ci, fast static checks and source tests (third-party code, no secrets)
-        run: bash rea/ci/node-checks.sh
+      # Third-party code runs last, as a separate user without sudo, on its own
+      # copy of the tree. It cannot rewrite the runner's or the actions' files,
+      # so it cannot reach the post steps that hold the Actions runtime token
+      # (and with it the cache). No action step runs after it.
+      - name: npm ci, fast static checks and source tests (third-party code, unprivileged user, no secrets)
+        run: |
+          set -euo pipefail
+          sudo useradd --create-home --shell /bin/bash rea-check
+          sudo cp -a "$GITHUB_WORKSPACE" /home/rea-check/evo
+          sudo chown -R rea-check: /home/rea-check/evo
+          sudo -u rea-check -H env "PATH=$PATH" bash /home/rea-check/evo/rea/ci/node-checks.sh
 
   publish:
     name: Publish one verified commit for ring-0

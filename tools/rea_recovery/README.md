@@ -171,9 +171,13 @@ python3 tools/rea_recovery/rea_release_watch.py reingest --tag rea-agents-6.10.1
 - **Workflow.** `watch` (read-only) decides. `reingest` (read-only, git and
   Python only) rebuilds `rea/`, runs `check-upstream.sh`, checks that the
   change fits one verified commit, and hashes a patch before any third-party
-  code runs. `checks` (read-only, no secrets) applies that patch and runs
-  `rea/ci/node-checks.sh` (`npm ci`, `check:ci:fast`, `test:fast`, bridge
-  tests). `publish` (contents write only) re-applies the hashed patch, makes one
+  code runs. `checks` (read-only, no secrets) checks out `dev-daily`, refuses
+  the patch unless `rea/` is still the tree it was built on, applies it, and
+  runs `rea/ci/node-checks.sh` (`npm ci`, `check:ci:fast`, `test:fast`, bridge
+  tests) last, as a separate user without sudo, on its own copy of the tree.
+  That code therefore cannot rewrite the runner's or the actions' files, and
+  cannot reach the post steps that hold the Actions runtime token (and with it
+  the cache; CodeQL `actions/cache-poisoning`). `publish` (contents write only) re-applies the hashed patch, makes one
   GitHub-verified commit on `automation/rea-release` with
   `.github/scripts/publish_signed_pr.py --pr-opener ring-0`, and checks the
   published tree is exactly the built one (else resets the branch). The
