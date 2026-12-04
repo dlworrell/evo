@@ -73,7 +73,6 @@
     "jsdoc-to-markdown": "^9.1",
     "rollup": "^4.61",
     "typescript": "^6.0",
-    "wasm-pack": "^0.15",
     "ajv": "^8.20.0"
   },
   "overrides": {
