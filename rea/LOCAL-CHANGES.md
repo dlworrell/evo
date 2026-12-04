@@ -56,6 +56,22 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 | 9a54612          | scripts/fixtures/page-cdp-proxy.mjs, tests/evaluation/pageCdpProxy.test.ts                                          | Proxy upstream matched as exact http://127.0.0.1:<port> text (SecLists SL-1)                   | Not offered yet |
 | bd4b5c6          | scripts/fixtures/page-cdp-proxy.mjs, tests/evaluation/pageCdpProxy.test.ts                                          | Page ids without dots, so .. cannot reach /devtools/ upstream (SecLists SL-2)                  | Not offered yet |
 | 4e48c36          | scripts/verify/clients/evidence-read-command.mjs (+ .d.mts), scripts/verify-qwen-client.mjs                         | Qwen Evidence read command in its own module, testable with hostile names                      | Not offered yet |
+| 5f118f3          | third_party/README.md                                                                                               | pwndbg added to the engines EVO vendors (owner decision 2026-12-03)                            | Not offered yet |
+| 9662cf0          | third_party/README.md                                                                                               | pwntools added to the engines EVO vendors (owner decision 2026-12-03)                          | Not offered yet |
+| 14791d5          | third_party/README.md                                                                                               | WABT added to the engines EVO vendors (owner decision 2026-12-03)                              | Not offered yet |
+| f650314          | third_party/README.md                                                                                               | EVMole added to the engines EVO vendors (owner decision 2026-12-03)                            | Not offered yet |
+| 90abdc2          | third_party/README.md                                                                                               | mitmproxy added to the engines EVO vendors (owner decision 2026-12-03)                         | Not offered yet |
+| 59bebda          | third_party/evmole/evmole/Cargo.toml, Cargo.lock                                                                    | pyo3 0.29.0 for GHSA-36hh-v3qg-5jq4 (high) and ruint 1.20.0 (cargo audit)                      | Not offered yet |
+| 8373c3b          | third_party/evmole/evmole/javascript/package.json, package-lock.json                                                | fast-uri, handlebars, markdown-it by override (critical; npm audit)                            | Not offered yet |
+| 40de8e9          | third_party/evmole/evmole/agent/mcp/package.json, package-lock.json                                                 | MCP SDK 1.32.0, zod 4.6.6 and patched transitives (critical; npm audit)                        | Not offered yet |
+| 2073263          | third_party/evmole/evmole/javascript/examples/webpack/package.json, package-lock.json                               | browserslist, cross-spawn, lodash, terser-webpack-plugin by override (critical; npm audit)     | Not offered yet |
+| f6610d0          | third_party/evmole/evmole/javascript/examples/vite/package.json, package-lock.json                                  | vite 6.4.6, nanoid, postcss, rollup, source-map-js by override (high; npm audit)               | Not offered yet |
+| ffbce55          | third_party/evmole/evmole/javascript/examples/parcel/package.json, package-lock.json                                | base-x, browserslist, js-yaml, picomatch by override (high; npm audit)                         | Not offered yet |
+| ef77d5b          | third_party/evmole/evmole/javascript/examples/parcel_packageExports/package.json, package-lock.json                 | base-x, browserslist, js-yaml, picomatch by override (high; npm audit)                         | Not offered yet |
+| 21e816e          | third_party/web-network-captures/mitmproxy/pyproject.toml, uv.lock, mitmproxy/net/tls.py                            | brotli, certifi, uv, cryptography 50.0.0 and others; v12.3.1 TLS probe fix (critical; OSV)     | Not offered yet |
+| 3e06a9a          | third_party/web-network-captures/mitmproxy/web/package.json, package-lock.json                                      | cross-spawn, vite 7.3.7, lodash 4.18.0 and others by override (critical; npm audit)            | Not offered yet |
+| c0c223f          | third_party/pwndbg/pwndbg/pyproject.toml, uv.lock                                                                   | certifi, GitPython 3.2.1, cryptography 50.0.0, uv 0.13.4 and others (critical; OSV)            | Not offered yet |
+| e3b3e42          | third_party/evmole/evmole/javascript/package.json, package-lock.json                                                | npm wasm-pack installer dropped: its tar 7.5.22 has high advisories, fixed only in tar 8       | Not offered yet |
 
 ## Vendored layout
 
@@ -77,6 +93,22 @@ are listed here instead of being edited.
   `rea_upstream.py record <rea-checkout> --vendored third_party/<name>=<checkout>`
   (see `tools/rea_recovery/README.md`). Recording fails unless the copy
   matches the checkout file for file.
+- **External engines are vendored (owner decision 2026-12-03).** pwndbg,
+  pwntools, WABT (with its seven submodules), EVMole and mitmproxy (for
+  `web-network-captures`) are referenced by REA only through README files,
+  workflows and version constants, not as submodules. EVO copies each
+  engine's source at the commit REA's pin names into
+  `third_party/<engine>/<project>`, with its licence files, and records it in
+  `UPSTREAM.json` under `vendored_engines` (`rea_upstream.py engine`; see
+  `tools/rea_recovery/README.md`). Large binary assets (pwndbg's videos,
+  screenshots and glibc test builds, pwntools' prebuilt format-string
+  binaries, WABT's demo bundles, SIMDe's tests, EVMole's benchmark and
+  mitmproxy's raw docs and WireGuard test clients) and symbolic links are
+  left out and listed there with how to get them. REA's `.gitmodules`,
+  package `files` lists and adapters do not use these copies. EVMole's
+  JavaScript package no longer installs wasm-pack from npm (its installer
+  needs tar 7, which has high advisories); install wasm-pack 0.15 before
+  `npm run build` there.
 - **Git LFS objects are excluded (EVO #202).** Unblob's 2,648 LFS test files
   are not in EVO. `UPSTREAM.json` lists them by `top_paths` and says how to get
   them.

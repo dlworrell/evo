@@ -20,3 +20,22 @@ pins (recorded in rea/UPSTREAM.json). Each keeps its own license file:
   Apache License 2.0
 - unblob (https://github.com/onekey-sec/unblob), MIT License, with its NOTICE
 - wakaru (https://github.com/pionxzh/wakaru), Apache License 2.0
+
+Engines that REA pins without a git submodule are also vendored under
+rea/third_party/<engine>/ at the commits REA names (owner decision
+2026-12-03; recorded in rea/UPSTREAM.json under vendored_engines). Each keeps
+its own license files:
+
+- pwndbg (https://github.com/pwndbg/pwndbg), MIT License
+- pwntools (https://github.com/Gallopsled/pwntools), MIT License; the
+  generated headers under pwnlib/constants and pwnlib/data/includes derive
+  from FreeBSD (BSD 2-Clause) and dietlibc (GPL-2.0-or-later) headers, as
+  described in pwnlib/data/includes/LICENSE.txt
+- WABT (https://github.com/WebAssembly/wabt), Apache License 2.0, with its
+  submodules googletest (BSD 3-Clause), PicoSHA2 (MIT), PLY (BSD 3-Clause),
+  SIMDe (MIT), the WebAssembly spec testsuite (Apache License 2.0), uvwasi
+  (MIT) and wasm-c-api (Apache License 2.0)
+- EVMole (https://github.com/cdump/evmole), MIT License
+- mitmproxy (https://github.com/mitmproxy/mitmproxy), MIT License, with
+  vendored code under mitmproxy/contrib: click (BSD 3-Clause), CPython's
+  imghdr (PSF-2.0), Kaitai Struct formats (MIT or CC0) and wbxml (MIT)
