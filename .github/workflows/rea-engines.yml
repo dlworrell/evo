@@ -20,10 +20,13 @@ name: REA engines
 
 on:
   pull_request:
-    # main and fitment: every pull request (promotion and release PRs).
     # dev-daily: only when engine sources, the manifest or this workflow
     # change; the plan job decides, so `rea-engines` still reports.
-    branches: [main, fitment, dev-daily]
+    branches: [dev-daily]
+  push:
+    # fitment and main: every engine, on the commit the gates read. Promotion
+    # and release PRs no longer run it a second time (EVO ADR-0049 Amendment 2).
+    branches: [fitment, main]
   schedule:
     - cron: '23 7 * * 1'
   workflow_dispatch:
