@@ -71,6 +71,7 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 | 21e816e          | third_party/web-network-captures/mitmproxy/pyproject.toml, uv.lock, mitmproxy/net/tls.py                            | brotli, certifi, uv, cryptography 50.0.0 and others; v12.3.1 TLS probe fix (critical; OSV)     | Not offered yet |
 | 3e06a9a          | third_party/web-network-captures/mitmproxy/web/package.json, package-lock.json                                      | cross-spawn, vite 7.3.7, lodash 4.18.0 and others by override (critical; npm audit)            | Not offered yet |
 | c0c223f          | third_party/pwndbg/pwndbg/pyproject.toml, uv.lock                                                                   | certifi, GitPython 3.2.1, cryptography 50.0.0, uv 0.13.4 and others (critical; OSV)            | Not offered yet |
+| e3b3e42          | third_party/evmole/evmole/javascript/package.json, package-lock.json                                                | npm wasm-pack installer dropped: its tar 7.5.22 has high advisories, fixed only in tar 8       | Not offered yet |
 
 ## Vendored layout
 
@@ -105,8 +106,9 @@ are listed here instead of being edited.
   mitmproxy's raw docs and WireGuard test clients) and symbolic links are
   left out and listed there with how to get them. REA's `.gitmodules`,
   package `files` lists and adapters do not use these copies. EVMole's
-  `javascript/package-lock.json` keeps tar 7.5.22 (high): tar 8 breaks the
-  postinstall of wasm-pack's npm installer, which the lockfile's build needs.
+  JavaScript package no longer installs wasm-pack from npm (its installer
+  needs tar 7, which has high advisories); install wasm-pack 0.15 before
+  `npm run build` there.
 - **Git LFS objects are excluded (EVO #202).** Unblob's 2,648 LFS test files
   are not in EVO. `UPSTREAM.json` lists them by `top_paths` and says how to get
   them.
