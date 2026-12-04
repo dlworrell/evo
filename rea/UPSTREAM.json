@@ -413,6 +413,143 @@
         "bytes": 6373380,
         "reason": "Deliberately excluded: prebuilt statically linked printf example binaries for nine architectures, run only by the examples/fmtstr exploit scripts (they statically link LGPL C library object code that EVO does not redistribute; printf.c and the Makefile rebuild them). To get them, clone https://github.com/Gallopsled/pwntools.git at 3ad86ec5adab1abf9781ca7552a6f5d7cff7a33c and copy the files matching patterns into rea/third_party/pwntools/pwntools."
       }
+    },
+    {
+      "path": "third_party/wabt/wabt",
+      "repository": "https://github.com/WebAssembly/wabt.git",
+      "release": "1.0.42",
+      "commit": "ff0ef7e0009402740c805a9744c09b05be063e48",
+      "pin_source": "third_party/wabt/README.md",
+      "tree_sha256": "e49925ec1434540c2f0122b141760dfce861d043fbdd6c1954876d65c92ece1e",
+      "file_count": 1881,
+      "license_files": ["LICENSE"],
+      "submodules": [
+        {
+          "path": "third_party/gtest",
+          "commit": "15460959cbbfa20e66ef0b5ab497367e47fc0a04",
+          "url": "https://github.com/google/googletest",
+          "vendored": true
+        },
+        {
+          "path": "third_party/picosha2",
+          "commit": "27fcf6979298949e8a462e16d09a0351c18fcaf2",
+          "url": "https://github.com/okdshin/PicoSHA2",
+          "vendored": true
+        },
+        {
+          "path": "third_party/ply",
+          "commit": "d776a2ece6c12bf8f8b6a0e65b48546ac6078765",
+          "url": "https://github.com/dabeaz/ply",
+          "vendored": true
+        },
+        {
+          "path": "third_party/simde",
+          "commit": "71fd833d9666141edcd1d3c109a80e228303d8d7",
+          "url": "https://github.com/simd-everywhere/simde",
+          "vendored": true
+        },
+        {
+          "path": "third_party/testsuite",
+          "commit": "d76759e746f3564a03f6106ae19679742f2a1831",
+          "url": "https://github.com/WebAssembly/testsuite",
+          "vendored": true
+        },
+        {
+          "path": "third_party/uvwasi",
+          "commit": "55eff19f4c7e69ec151424a037f951e0ad006ed6",
+          "url": "https://github.com/nodejs/uvwasi",
+          "vendored": true
+        },
+        {
+          "path": "third_party/wasm-c-api",
+          "commit": "b6dd1fb658a282c64b029867845bc50ae59e1497",
+          "url": "https://github.com/WebAssembly/wasm-c-api",
+          "vendored": true
+        }
+      ],
+      "excluded": {
+        "patterns": ["docs/demo/libwabt.*", "docs/demo/third_party.bundle.js*"],
+        "count": 4,
+        "bytes": 3217872,
+        "reason": "Deliberately excluded: the web demo's prebuilt Emscripten build of libwabt and its bundled JavaScript (generated, docs only). To get them, clone https://github.com/WebAssembly/wabt.git at ff0ef7e0009402740c805a9744c09b05be063e48 and copy the files matching patterns into rea/third_party/wabt/wabt."
+      }
+    },
+    {
+      "path": "third_party/wabt/wabt/third_party/gtest",
+      "repository": "https://github.com/google/googletest",
+      "commit": "15460959cbbfa20e66ef0b5ab497367e47fc0a04",
+      "pin_source": "gitlink:third_party/wabt/wabt",
+      "tree_sha256": "7ffa1a65741d05ecc58912c57cbbef8ab8f020e759421a4c6216272d92e4db97",
+      "file_count": 242,
+      "license_files": ["LICENSE"]
+    },
+    {
+      "path": "third_party/wabt/wabt/third_party/picosha2",
+      "repository": "https://github.com/okdshin/PicoSHA2",
+      "commit": "27fcf6979298949e8a462e16d09a0351c18fcaf2",
+      "pin_source": "gitlink:third_party/wabt/wabt",
+      "tree_sha256": "d7e27be524f1a6f89a676679e7af7819df658bdb422156bfa41cca0529e2a871",
+      "file_count": 9,
+      "license_files": ["LICENSE"]
+    },
+    {
+      "path": "third_party/wabt/wabt/third_party/ply",
+      "repository": "https://github.com/dabeaz/ply",
+      "commit": "d776a2ece6c12bf8f8b6a0e65b48546ac6078765",
+      "pin_source": "gitlink:third_party/wabt/wabt",
+      "tree_sha256": "243cb3a1005bf890f2bfd160c1046d53debf80c4072ffca386a7bb860fedff77",
+      "file_count": 170,
+      "license_files": []
+    },
+    {
+      "path": "third_party/wabt/wabt/third_party/simde",
+      "repository": "https://github.com/simd-everywhere/simde",
+      "commit": "71fd833d9666141edcd1d3c109a80e228303d8d7",
+      "pin_source": "gitlink:third_party/wabt/wabt",
+      "tree_sha256": "5361cf6ba394c5830d71f6569940036eff50311cc75d823e13f1c62927a1c43e",
+      "file_count": 499,
+      "license_files": ["COPYING"],
+      "submodules": [
+        {
+          "path": "test/munit",
+          "commit": "da8f73412998e4f1adf1100dc187533a51af77fd",
+          "url": "https://github.com/nemequ/munit.git",
+          "vendored": false
+        }
+      ],
+      "excluded": {
+        "patterns": ["test", "docker"],
+        "count": 833,
+        "bytes": 46774135,
+        "reason": "Deliberately excluded: SIMDe's own test suite and Docker images; WABT uses only the simde/ headers (wasm2c SIMD). To get them, clone https://github.com/simd-everywhere/simde at 71fd833d9666141edcd1d3c109a80e228303d8d7 and copy the files matching patterns into rea/third_party/wabt/wabt/third_party/simde."
+      }
+    },
+    {
+      "path": "third_party/wabt/wabt/third_party/testsuite",
+      "repository": "https://github.com/WebAssembly/testsuite",
+      "commit": "d76759e746f3564a03f6106ae19679742f2a1831",
+      "pin_source": "gitlink:third_party/wabt/wabt",
+      "tree_sha256": "3190fc11d65124d76777e6fad20e38ba5816f14f6fa79f1f070ac9205d9cf052",
+      "file_count": 452,
+      "license_files": ["LICENSE"]
+    },
+    {
+      "path": "third_party/wabt/wabt/third_party/uvwasi",
+      "repository": "https://github.com/nodejs/uvwasi",
+      "commit": "55eff19f4c7e69ec151424a037f951e0ad006ed6",
+      "pin_source": "gitlink:third_party/wabt/wabt",
+      "tree_sha256": "a6ccc35c75813c3e91e4723fe3d6ca26257210b3f7b45c4b6de42fe935a7d0a7",
+      "file_count": 42,
+      "license_files": ["LICENSE"]
+    },
+    {
+      "path": "third_party/wabt/wabt/third_party/wasm-c-api",
+      "repository": "https://github.com/WebAssembly/wasm-c-api",
+      "commit": "b6dd1fb658a282c64b029867845bc50ae59e1497",
+      "pin_source": "gitlink:third_party/wabt/wabt",
+      "tree_sha256": "29f232056b2805b8cb477595585fdbb68cd0ae4325a04378ca4908d3fe9c948f",
+      "file_count": 66,
+      "license_files": ["LICENSE"]
     }
   ]
 }
