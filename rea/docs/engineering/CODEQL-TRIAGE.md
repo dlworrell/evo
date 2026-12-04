@@ -1,6 +1,6 @@
 # CodeQL triage: `rea/` scope
 
-Status: first triage, 2026-11-07
+Status: first triage, 2026-11-07; updated for EVO #228, 2026-12-03
 Scope: `rea/` (EVO ADR-0046 Amendment 1), under EVO ADR-0049 and Catylist ADR-0009
 Source: CodeQL 2.27.2 `security-extended`. The scans were the PR analysis of
 EVO #188 and a whole-tree run (EVO Actions run 42345658923, SARIF retained as
@@ -17,24 +17,24 @@ CodeQL result that blocked or was flagged on the first promotion that carried
 The 20 `rea/` results, plus one in EVO's own workflow, that GitHub annotated
 as new in the promotion:
 
-| Location                                                                  | Rule                          | Disposition                                                                                                                                                                                                                               |
-| ------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/application/desktop/DesktopBuildBundle.ts:62`                        | js/file-system-race           | **Fixed** (27f6294): the apt key is read through one bounded descriptor.                                                                                                                                                                  |
-| `src/application/decompileDirectory/exportTree.ts:653`                    | js/file-system-race           | **Fixed** (27f6294, b6f0095; tests bc712dd): the journal is opened first (no-follow, non-blocking) and checked on its descriptor, with no name check before the open.                                                                     |
-| `scripts/electron-active-hook-boundaries.cjs:255`                         | js/file-system-race           | **Fixed** (27f6294): the shipped hook hashes the add-on through one bounded descriptor.                                                                                                                                                   |
-| `scripts/build-windows-native.mjs:71`                                     | js/http-to-file-access        | **Fixed** (27f6294): downloads are verified against SHASUMS256 before they are written. CodeQL still reports the write (now line 82) as network data written to a file, because writing a verified download to disk is this script's job. |
-| `src/artifacts/SafeOutputTree.ts:326`                                     | js/file-system-race           | Not a defect. REA reopens its own just-written output with `O_NOFOLLOW` after checking its identity, then hashes it and compares the result with the inventory.                                                                           |
-| `src/cli.ts:522`                                                          | js/file-system-race           | Low risk, unchanged. This is a read-modify-write of the user's own Amp `settings.json` after `amp mcp add`, so the only other writer is Amp itself.                                                                                       |
-| `src/filesystem/RegularFile.ts:121`                                       | js/insecure-temporary-file    | False positive. Every flagged source is a temp file created by a test (`tests/boundary/...`). Product code only opens an existing file read-only.                                                                                         |
-| `bridge/ghidra/ReaGhidraBridge.java:4959`                                 | java/regex-injection          | Intended. Regex search is the feature, and the pattern comes from the local agent session. Syntax and stack-exhaustion failures are already caught. Catastrophic backtracking (ReDoS) is possible and is the open item.                   |
-| `scripts/fixtures/page-cdp-proxy.mjs:151`                                 | js/request-forgery (critical) | Test fixture. A local proxy forwards to the Chrome DevTools endpoint the verifier started; it never ships.                                                                                                                                |
-| `scripts/verify-windows-native.mjs:252`, `:347`                           | js/incomplete-sanitization    | Intended. Replacing only the first backslash deliberately tests mixed-separator paths.                                                                                                                                                    |
-| `scripts/verify/apple/macho-occurrences.mjs:15`, `:77`                    | js/file-system-race           | Verifier script on its own fixture bundle; not shipped.                                                                                                                                                                                   |
-| `scripts/verify-apktool.mjs:68`, `scripts/verify-adb.mjs:303`             | js/file-system-race           | Verifier scripts hashing files they just pulled; not shipped.                                                                                                                                                                             |
-| `scripts/lib/verifier-file-snapshot-owner.mts:43`                         | js/file-system-race           | Verifier support; the file is opened and owned right after the existence check.                                                                                                                                                           |
-| `scripts/verify-qwen-client.mjs:333`                                      | js/bad-code-sanitization      | Verifier builds its own script from `JSON.stringify` values and base64-encodes it; there is no outside input.                                                                                                                             |
-| `scripts/verify/clients/{anthropic-model,gemini-model,model}-fixture.mjs` | js/http-to-file-access        | Local mock model servers log their own requests to a temp folder; test only.                                                                                                                                                              |
-| `.github/workflows/aes-sec-001-governance.yml:26` (EVO)                   | actions/unpinned-tag          | **Fixed** in EVO #193: the AEMS reusable workflow is pinned by commit.                                                                                                                                                                    |
+| Location                                                                  | Rule                          | Disposition                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/application/desktop/DesktopBuildBundle.ts:62`                        | js/file-system-race           | **Fixed** (27f6294): the apt key is read through one bounded descriptor.                                                                                                                                                                                                                                                                                                                                         |
+| `src/application/decompileDirectory/exportTree.ts:653`                    | js/file-system-race           | **Fixed** (27f6294, b6f0095; tests bc712dd): the journal is opened first (no-follow, non-blocking) and checked on its descriptor, with no name check before the open.                                                                                                                                                                                                                                            |
+| `scripts/electron-active-hook-boundaries.cjs:255`                         | js/file-system-race           | **Fixed** (27f6294): the shipped hook hashes the add-on through one bounded descriptor.                                                                                                                                                                                                                                                                                                                          |
+| `scripts/build-windows-native.mjs:71`                                     | js/http-to-file-access        | **Fixed** (27f6294): downloads are verified against SHASUMS256 before they are written. CodeQL still reports the write (now line 82) as network data written to a file, because writing a verified download to disk is this script's job. Dismiss as won't fix.                                                                                                                                                  |
+| `src/artifacts/SafeOutputTree.ts:326`                                     | js/file-system-race           | Not a defect. REA reopens its own just-written output with `O_NOFOLLOW`, checks the descriptor's identity against the file it created exclusively (line 260), then hashes it and compares the result with the inventory. Still reported on EVO #228; dismiss as false positive.                                                                                                                                  |
+| `src/cli.ts:522`                                                          | js/file-system-race           | **Fixed** (b17ee95): Amp's `settings.json` is read once, and a missing file means "not created"; there is no `existsSync` check before the read.                                                                                                                                                                                                                                                                 |
+| `src/filesystem/RegularFile.ts:121`                                       | js/insecure-temporary-file    | False positive. Every flagged source is a temp file created by a test (`tests/boundary/...`). Product code only opens an existing file read-only. Still reported on EVO #228; dismiss as used in tests.                                                                                                                                                                                                          |
+| `bridge/ghidra/ReaGhidraBridge.java:4959`                                 | java/regex-injection          | Intended, and the ReDoS is **fixed** (2d7eb2a). Regex search is the feature, and the pattern comes from the local agent session, so CodeQL will keep reporting it. Each value is now matched through a deadline-checked `CharSequence`: a match running over 10 s fails as `regex_search_timed_out` (a resource constraint that keeps the session), and matches that finish are unchanged. Dismiss as won't fix. |
+| `scripts/fixtures/page-cdp-proxy.mjs:151`                                 | js/request-forgery (critical) | **Fixed** (8344af4; SecLists SL-1 9a54612, SL-2 bd4b5c6): the proxy accepts only the endpoint spelled exactly `http://127.0.0.1:<port>`, forwards only `/json/version` and `/json/list` by constant path, and page sockets only for an id without dots.                                                                                                                                                          |
+| `scripts/verify-windows-native.mjs:252`, `:347`                           | js/incomplete-sanitization    | **Fixed** (b17ee95): the deliberate first-backslash swap that tests mixed-separator paths is a named helper using `indexOf`, not `replace()`.                                                                                                                                                                                                                                                                    |
+| `scripts/verify/apple/macho-occurrences.mjs:15`, `:77`                    | js/file-system-race           | **Fixed** (b17ee95): mode, bytes and the `chmod` round trip use one descriptor.                                                                                                                                                                                                                                                                                                                                  |
+| `scripts/verify-apktool.mjs:68`, `scripts/verify-adb.mjs:303`             | js/file-system-race           | **Fixed** (b17ee95): size and digest come from one read of the file.                                                                                                                                                                                                                                                                                                                                             |
+| `scripts/lib/verifier-file-snapshot-owner.mts:43`                         | js/file-system-race           | **Fixed** (b17ee95): the file is opened first; `lstat` runs only after `ENOENT`, to tell a missing name from a dangling link.                                                                                                                                                                                                                                                                                    |
+| `scripts/verify-qwen-client.mjs:333`                                      | js/bad-code-sanitization      | **Fixed** (b17ee95; moved to `scripts/verify/clients/evidence-read-command.mjs` in 4e48c36): the Evidence path enters the generated script as base64, not as a `JSON.stringify` literal.                                                                                                                                                                                                                         |
+| `scripts/verify/clients/{anthropic-model,gemini-model,model}-fixture.mjs` | js/http-to-file-access        | Local mock model servers log their own requests to a temp folder; test only. Still reported on EVO #228 (lines 30, 28 and 49); dismiss as used in tests.                                                                                                                                                                                                                                                         |
+| `.github/workflows/aes-sec-001-governance.yml:26` (EVO)                   | actions/unpinned-tag          | **Fixed** in EVO #193: the AEMS reusable workflow is pinned by commit.                                                                                                                                                                                                                                                                                                                                           |
 
 ## Remaining whole-tree results
 
@@ -70,12 +70,38 @@ AES-SEC-001 process:
   `evo_product_stage_prepare` refuses a shared writable output parent. It then
   restores 0700.
 
+## EVO #228 (release promotion)
+
+GitHub annotated the same 16 results as new on the promotion to `main`
+(check summary: 17 alerts, 1 critical). 2d7eb2a, 8344af4 and b17ee95 fix ten
+of them and the ReDoS behind the Ghidra regex result; a local CodeQL 2.27.2
+`security-extended` run on the changed files reports none of the ten. The
+remaining six are dispositioned in the table above and are for the owner to
+dismiss: `ReaGhidraBridge.java` (won't fix), `SafeOutputTree.ts:326` (false
+positive), `RegularFile.ts:121` (used in tests), the three model fixtures
+(used in tests) and `build-windows-native.mjs:82` (won't fix). The same scan
+also reports `src/hopper/HopperFileOffset.ts:155`,
+`src/flutter/FlutterBuildProvider.ts:1172` and
+`src/native/SignatureTargetBinding.ts:329`, dispositioned under "Remaining whole-tree results".
+
+The fixes were also checked with hostile inputs from SecLists (AES-SEC-003;
+EVO `docs/engineering/SECLISTS-SECURITY-CHECKS.md`, report-only workflow
+`seclists-security.yml`). That found two defects in the page CDP proxy, each
+fixed in its own commit:
+
+- **SL-1** (low, 9a54612): the upstream check parsed the endpoint as a URL, so
+  spellings that normalize to loopback (`2130706433`, `0x7f000001`, `127.1`,
+  `127.0.0.1.`, an embedded tab) passed, and unparseable values threw
+  `TypeError`. It is now matched as text.
+- **SL-2** (medium, bd4b5c6): a page id of `..` or `.` was forwarded and
+  normalized upstream to `/devtools/` or `/devtools/page/`. Page ids are now
+  `[A-Za-z0-9_-]+`.
+
+The regex time limit (97,760 cases) and the Qwen Evidence command (1,121
+hostile names) were clean.
+
 ## Open items
 
-- **ReDoS in the Ghidra bridge's regex search.** Bounding regex evaluation (a
-  time or step budget) would remove it. It is not changed here, because it
-  alters search semantics. It needs an owner decision, or an upstream fix
-  offered to `morluto/rea`.
 - **Dismissals in code scanning.** This session cannot dismiss alerts (the
   API is not available to it). The dispositions above are the record. In the
   Security tab the owner can dismiss them as "false positive", "used in

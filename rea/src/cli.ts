@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { writeAmpRegistrationBackup } from "./cli/ampRegistrationBackup.js";
@@ -395,8 +395,7 @@ export const createCli = (
         let settingsText: string | undefined;
         let parsedSettings: Record<string, unknown> | undefined;
         try {
-          if (existsSync(settingsPath))
-            settingsText = readFileSync(settingsPath, "utf8");
+          settingsText = readAmpSettings(settingsPath);
         } catch (cause) {
           guardError = `Unable to read Amp settings.json: ${
             cause instanceof Error ? cause.message : String(cause)
@@ -496,10 +495,12 @@ export const createCli = (
             if (failed) return;
             let failure: string | undefined;
             try {
-              if (!existsSync(settingsPath))
+              // Read once and treat a missing file as not created, rather
+              // than checking for the name before reading it.
+              const text = readAmpSettings(settingsPath);
+              if (text === undefined)
                 failure = "Amp settings.json was not created.";
               else {
-                const text = readFileSync(settingsPath, "utf8");
                 const parsed = JSON.parse(text) as Record<string, unknown>;
                 const servers = parsed["amp.mcpServers"];
                 if (
@@ -602,3 +603,18 @@ export const createCli = (
   };
   return cli;
 };
+
+/** Amp's settings text, or undefined when the file does not exist. */
+function readAmpSettings(settingsPath: string): string | undefined {
+  try {
+    return readFileSync(settingsPath, "utf8");
+  } catch (cause) {
+    if (
+      cause instanceof Error &&
+      "code" in cause &&
+      (cause.code === "ENOENT" || cause.code === "ENOTDIR")
+    )
+      return undefined;
+    throw cause;
+  }
+}
