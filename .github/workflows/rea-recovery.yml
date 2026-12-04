@@ -6,13 +6,16 @@ on:
       - 'tools/rea_recovery/**'
       - 'tests/rea_recovery/**'
       - 'tests/fixtures/rea-recovery/**'
+      - '.github/scripts/publish_signed_pr.py'
       - '.github/workflows/rea-recovery.yml'
+      - '.github/workflows/rea-release-watch.yml'
   push:
     branches: [dev-daily, fitment, main]
     paths:
       - 'tools/rea_recovery/**'
       - 'tests/rea_recovery/**'
       - 'tests/fixtures/rea-recovery/**'
+      - '.github/scripts/publish_signed_pr.py'
   workflow_dispatch:
 
 permissions:

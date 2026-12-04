@@ -1,0 +1,252 @@
+name: REA release watch
+
+# Keeps rea/ pinned to upstream REA's latest stable release (owner decision,
+# EVO ADR-0046 Amendment 1). Weekly, it resolves morluto/rea's newest
+# rea-agents-MAJOR.MINOR.PATCH tag and compares it with rea/UPSTREAM.json.
+# When a newer release exists it rebuilds rea/ at that tag, re-applies
+# rea/LOCAL-CHANGES.md, and runs the rea/ scope's checks. A clean result is
+# published as one GitHub-verified commit on automation/rea-release, which the
+# catylist-ring-0 sweep opens as a pull request into dev-daily (Catylist
+# ADR-0012, ADR-0013); the owner reviews and merges it (ADR-0016/0017).
+# Anything else opens or updates one issue. tools/rea_recovery/README.md
+# describes the design.
+#
+# Least privilege: the token is read-only except in `publish` (contents) and
+# `report` (issues). REA's npm install and tests run third-party code, so they
+# run only in `checks`, with a read-only token and no secrets, on a patch
+# built and hashed before any third-party code ran. No pull_request_target.
+
+on:
+  schedule:
+    - cron: '23 5 * * 1' # Mondays 05:23 UTC
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable tag to re-ingest instead of the latest (e.g. rea-agents-6.10.1)
+        required: false
+        default: ''
+      publish:
+        description: Publish a clean re-ingest (off = report only)
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: rea-release-watch
+  cancel-in-progress: false
+
+env:
+  BASE_BRANCH: dev-daily
+  AUTOMATION_BRANCH: automation/rea-release
+
+jobs:
+  watch:
+    name: Compare the pin with upstream
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      action: ${{ steps.status.outputs.action }}
+      tag: ${{ steps.status.outputs.tag }}
+      major: ${{ steps.status.outputs.major }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE_BRANCH }}
+          persist-credentials: false
+      - name: Latest stable rea-agents tag and submodule moves
+        id: status
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          args=(status --gitlinks)
+          if [[ -n "${TAG}" ]]; then args+=(--tag "${TAG}"); fi
+          python3 tools/rea_recovery/rea_release_watch.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  reingest:
+    name: Re-ingest and re-apply local changes
+    needs: watch
+    if: needs.watch.outputs.action == 'update' || needs.watch.outputs.action == 'repin'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      outcome: ${{ steps.outcome.outputs.outcome }}
+      title: ${{ steps.reingest.outputs.title }}
+      base_sha: ${{ steps.base.outputs.sha }}
+      patch_sha256: ${{ steps.patch.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE_BRANCH }}
+          persist-credentials: false
+      - id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Rebuild rea/ at the tag (git and Python only; no upstream code runs)
+        id: reingest
+        env:
+          TAG: ${{ needs.watch.outputs.tag }}
+        run: |
+          set +e
+          mkdir -p "$RUNNER_TEMP/out"
+          python3 tools/rea_recovery/rea_release_watch.py reingest --tag "$TAG" --apply \
+            --work "$RUNNER_TEMP/rea-reingest" \
+            --report-json "$RUNNER_TEMP/out/report.json" --report-md "$RUNNER_TEMP/out/report.md"
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+      - name: Record, check and size the change
+        id: outcome
+        env:
+          RC: ${{ steps.reingest.outputs.rc }}
+        run: |
+          set -uo pipefail
+          outcome=error
+          if [[ "$RC" == 3 ]]; then
+            outcome=conflict
+          elif [[ "$RC" == 0 ]]; then
+            git add -A rea
+            if ! bash rea/ci/check-upstream.sh; then
+              outcome=check-upstream-failed
+            elif python3 tools/rea_recovery/rea_release_watch.py payload-check --base-sha HEAD \
+                 2> "$RUNNER_TEMP/out/payload.txt"; then
+              outcome=clean
+            else
+              outcome=too-large
+            fi
+          fi
+          echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/out/report.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          echo "Outcome: $outcome" >> "$GITHUB_STEP_SUMMARY"
+      - name: Build the patch before any third-party code runs
+        id: patch
+        if: steps.outcome.outputs.outcome == 'clean' || steps.outcome.outputs.outcome == 'too-large'
+        run: |
+          set -euo pipefail
+          git diff --cached --binary HEAD -- rea > "$RUNNER_TEMP/out/rea-release.patch"
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/out/rea-release.patch" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: rea-release-reingest
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: warn
+          retention-days: 30
+
+  checks:
+    name: REA checks on the re-ingested tree
+    needs: reingest
+    if: needs.reingest.outputs.outcome == 'clean' || needs.reingest.outputs.outcome == 'too-large'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.reingest.outputs.base_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rea-release-reingest
+          path: ${{ runner.temp }}/in
+      - name: Apply the hashed patch
+        env:
+          PATCH_SHA256: ${{ needs.reingest.outputs.patch_sha256 }}
+        run: |
+          set -euo pipefail
+          echo "$PATCH_SHA256  $RUNNER_TEMP/in/rea-release.patch" | sha256sum -c -
+          git apply --index --binary "$RUNNER_TEMP/in/rea-release.patch"
+          bash rea/ci/check-upstream.sh
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: rea/.nvmrc
+          package-manager-cache: false
+      - name: npm ci, fast static checks and source tests (third-party code, no secrets)
+        run: bash rea/ci/node-checks.sh
+
+  publish:
+    name: Publish one verified commit for ring-0
+    needs: [reingest, checks]
+    if: >-
+      needs.reingest.outputs.outcome == 'clean' && needs.checks.result == 'success'
+      && (github.event_name == 'schedule' || inputs.publish)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.reingest.outputs.base_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rea-release-reingest
+          path: ${{ runner.temp }}/in
+      - name: Apply the hashed patch and re-check it
+        env:
+          PATCH_SHA256: ${{ needs.reingest.outputs.patch_sha256 }}
+          BASE_SHA: ${{ needs.reingest.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          echo "$PATCH_SHA256  $RUNNER_TEMP/in/rea-release.patch" | sha256sum -c -
+          git apply --index --binary "$RUNNER_TEMP/in/rea-release.patch"
+          bash rea/ci/check-upstream.sh
+          python3 tools/rea_recovery/rea_release_watch.py payload-check --base-sha "$BASE_SHA"
+      - name: Verified commit on the automation branch (ring-0 opens the pull request)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ needs.reingest.outputs.base_sha }}
+          TITLE: ${{ needs.reingest.outputs.title }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/publish_signed_pr.py \
+            --branch "$AUTOMATION_BRANCH" --base "$BASE_BRANCH" --base-sha "$BASE_SHA" \
+            --title "$TITLE" --body "$(cat "$RUNNER_TEMP/in/report.md")" \
+            --pr-opener ring-0 rea
+          python3 tools/rea_recovery/rea_release_watch.py verify-published \
+            --branch "$AUTOMATION_BRANCH" --base-sha "$BASE_SHA"
+
+  report:
+    name: Open or update the release-watch issue
+    needs: [watch, reingest, checks, publish]
+    if: >-
+      always() && (needs.watch.outputs.action == 'update' || needs.watch.outputs.action == 'repin')
+      && needs.publish.result != 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE_BRANCH }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: rea-release-reingest
+          path: ${{ runner.temp }}/in
+      - name: One issue for the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ needs.reingest.outputs.outcome || 'error' }}
+          CHECKS: ${{ needs.checks.result }}
+          PUBLISH: ${{ needs.publish.result }}
+          TAG: ${{ needs.watch.outputs.tag }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/in/report.json"
+          if [[ ! -s "$report" ]]; then
+            python3 tools/rea_recovery/rea_release_watch.py status --tag "$TAG" --json > "$RUNNER_TEMP/status.json"
+            report="$RUNNER_TEMP/status.json"
+          fi
+          payload="$(cat "$RUNNER_TEMP/in/payload.txt" 2>/dev/null || true)"
+          python3 tools/rea_recovery/rea_release_watch.py issue --report-json "$report" --outcome "$OUTCOME" \
+            --check "REA checks=${CHECKS:-skipped}" --check "publish=${PUBLISH:-skipped}" \
+            --check "one verified commit=${payload:-not measured}" --check "run=$RUN_URL"
