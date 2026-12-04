@@ -92,6 +92,11 @@ docs = [
     "mkdocs-awesome-nav",
 ]
 
+[tool.uv.dependency-groups]
+# REA-Local (EVO): mkdocs-rss-plugin needs Python 3.11 or later for a GitPython
+# without high advisories (3.2.1); the docs group alone gets that floor.
+docs = { requires-python = ">=3.11" }
+
 [tool.uv.sources]
 uv = [
   { index = "loong64", marker = "platform_system == 'Linux' and platform_machine == 'loongarch64'"},
