@@ -6,6 +6,7 @@ Owner: EVO
 Builds on: [ADR-0046](ADR-0046-rea-assisted-recovery-and-source-admission.md) Amendment 1 (the `rea/` scope)
 Governed by: [Catylist ADR-0009](https://github.com/dlworrell/Catylist/blob/main/docs/adr/ADR-0009-codeql-assisted-security-review.md) (CodeQL-assisted security review; Accepted)
 Acceptance: accepted by the owner on 2026-11-07 (UTC) by merging [EVO #191](https://github.com/dlworrell/evo/pull/191)
+Amended: 2026-12-04, Amendment 1 (REA third-party engine checks), proposed; accepted when the owner merges the pull request that adds it
 
 ## Context
 
@@ -106,3 +107,67 @@ Before this ADR:
 - **Promotion is a later owner decision.** Promoting a language profile to
   blocking, or making `Security` a required check, needs the ADR-0009 evidence
   package. The first report-only runs are the start of that evidence.
+
+## Amendment 1 (2026-12-04): REA third-party engine checks
+
+Status: Proposed. It is accepted when the owner merges the pull request that
+adds it.
+
+### Context
+
+The owner decided that release builds also build REA's third-party engines
+(`rea/third_party/`, ADR-0046 Amendment 1) from source and run every security
+and bug check against them. The decisions above do not cover them well:
+
+- CodeQL runs only for the languages a pull request changes, with build mode
+  `none`.
+- Dependency review reads only the dependency changes in a pull request.
+- Nothing builds the engines or runs their tests, fuzz targets or
+  hostile-input checks.
+
+### Decision
+
+1. A data-driven manifest, `tools/rea_engines/engines.toml`, lists each
+   vendored engine with its toolchain pins, build and test commands,
+   lockfiles and audit tools, CodeQL languages, hostile-input and fuzz
+   targets, and its known skips and failures with reasons. Adding an engine
+   is a manifest entry. The workflow does not change.
+2. The `REA engines` workflow (`.github/workflows/rea-engines.yml`) builds and
+   tests each engine and audits its lockfiles. It runs CodeQL scoped to the
+   engine, feeds it the pinned SecLists corpus as hostile input, and runs its
+   fuzz targets. One aggregate job, `rea-engines`, reports pass, finding or
+   indeterminate for each engine and check (Catylist ADR-0007 §2.3). It runs
+   on pull requests into `main` and `fitment`, on pull requests into
+   `dev-daily` that change the engines or the manifest, weekly, and on
+   dispatch.
+3. **CodeQL build mode.** For the engines, Java and Kotlin are analysed from a
+   real build (`manual`), unlike decision 1's `none`. A release build of an
+   engine is a build, and Kotlin needs one. Rust, Python and
+   JavaScript/TypeScript keep `none`, the only mode their extractors support.
+   Each analysis is scoped to the engine directory and uses
+   `security-extended`. A finding is a result at security severity 7.0 or
+   more, as in decision 2.
+4. **Report-only.** The manifest's `mode` is `report-only`. Results are not
+   uploaded to code scanning, `rea-engines` does not fail on findings, and it
+   is not a required check. Issues are opened only on a dispatch with
+   `mutation_policy: create-issues`, as in Project Zero.
+5. **Ratchet.** Switching `mode` to `enforce` needs the steps in
+   `docs/engineering/REA-ENGINES-CI.md` ("Ratchet to required"):
+   - a stable baseline;
+   - each finding fixed as an REA-Local change or decided by the owner;
+   - the owner's written approval, which is the ADR-0009 promotion evidence
+     for this profile;
+   - a reviewed change to the manifest.
+
+   Making `rea-engines` a required check, and adding it to the release
+   readiness gates, are owner actions.
+
+### Consequences
+
+- Release and promotion pull requests carry evidence for every vendored
+  engine, not only REA's own code.
+- The checks run third-party build scripts and tests. They run on hosted
+  runners with read-only contents permission and no secrets.
+- A full run takes several runner-hours. Pull requests into `dev-daily` that
+  do not touch the engines skip it, and the aggregate still reports.
+

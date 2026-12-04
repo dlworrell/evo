@@ -1,0 +1,372 @@
+# REA third-party engine checks (docs/engineering/REA-ENGINES-CI.md;
+# ADR-0049 Amendment 1).
+#
+# One [[engines]] entry per engine vendored under rea/third_party/. The
+# workflow .github/workflows/rea-engines.yml builds its matrices from this file
+# alone: adding an engine is adding an entry here, never editing the workflow.
+# tools/rea_engines/rea_engines.py validate checks this file and fails when a
+# lockfile under an engine's path is not listed here.
+#
+# Every check reports pass, finding or indeterminate (Catylist ADR-0007 §2.3).
+# A known skip or known failure is listed with its reason in the report; it is
+# never dropped.
+
+schema = "evo.rea-engines.v1"
+
+# The single ratchet switch (Catylist ADR-0007 §2.5, ADR-0009).
+#   report-only  the aggregate job `rea-engines` reports and exits 0 on
+#                findings and indeterminate results.
+#   enforce      it exits 1 unless every check of every engine passes.
+# Changing it to enforce needs a clean baseline and the owner's approval; see
+# docs/engineering/REA-ENGINES-CI.md, "Ratchet to required".
+mode = "report-only"
+
+# Pinned SecLists hostile-input corpus: EVO's shared manifest
+# (tools/ci_security/seclists.json, fetched by tools/ci_security/seclists.py).
+# The engines read the lists tagged with seclists_check.
+seclists = "tools/ci_security/seclists.json"
+seclists_check = "rea-engines"
+
+[defaults]
+build_timeout_minutes = 45
+test_timeout_minutes = 60
+audit_timeout_minutes = 20
+hostile_timeout_minutes = 40
+# Per input: a run longer than this is a hang.
+hostile_input_timeout_seconds = 20
+# Peak resident memory above this, for one hostile input, is unbounded use.
+hostile_memory_limit_mib = 1024
+# Lines taken from each SecLists list, spread evenly over the list.
+hostile_lines_per_list = 200
+
+# ---------------------------------------------------------------------------
+
+[[engines]]
+name = "wakaru"
+path = "rea/third_party/wakaru"
+upstream_record = "third_party/wakaru"
+languages = ["rust", "javascript"]
+
+[engines.toolchain]
+# rust-toolchain.toml pins 1.97.0; wakaru's rust-ci.yml installs that pin.
+rust = "1.97.0"
+# wakaru's own workflows use Node 24 (rust-ci.yml npm-platforms, playground.yml).
+node = "24"
+
+[engines.build]
+command = "cargo build --workspace --locked"
+
+[[engines.tests]]
+name = "rust"
+# wakaru's CI runs cargo nextest; cargo test runs the same tests and needs no
+# extra tool. Doctests are included.
+command = "cargo test --workspace --locked --no-fail-fast"
+format = "cargo"
+
+[[engines.lockfiles]]
+path = "Cargo.lock"
+audit = "cargo-audit"
+
+[[engines.lockfiles]]
+path = "crates/core/tests/bundles/closure-module-manager-gen/package-lock.json"
+audit = "npm"
+
+[[engines.lockfiles]]
+path = "crates/core/tests/bundles/cocos-creator-gen/package-lock.json"
+audit = "npm"
+
+[[engines.lockfiles]]
+path = "crates/core/tests/bundles/metro-gen/package-lock.json"
+audit = "npm"
+
+[[engines.lockfiles]]
+path = "crates/core/tests/bundles/rollup-gen/package-lock.json"
+audit = "npm"
+
+[[engines.lockfiles]]
+path = "crates/core/tests/bundles/vite-gen/package-lock.json"
+audit = "npm"
+
+[[engines.lockfiles]]
+path = "docs-site/package-lock.json"
+audit = "npm"
+
+[[engines.lockfiles]]
+path = "docs-site/examples/shop-demo/package-lock.json"
+audit = "npm"
+
+[[engines.lockfiles]]
+path = "playground/package-lock.json"
+audit = "npm"
+
+[[engines.lockfiles]]
+path = "scripts/repro/closure-compiler-matrix/toolchains/20240317.0.0/package-lock.json"
+audit = "npm"
+
+[[engines.lockfiles]]
+path = "scripts/repro/closure-compiler-matrix/toolchains/20250226.0.0/package-lock.json"
+audit = "npm"
+
+[[engines.lockfiles]]
+path = "scripts/repro/closure-compiler-matrix/toolchains/20260629.0.0/package-lock.json"
+audit = "npm"
+
+[[engines.lockfiles]]
+path = "testcases/browserify/pnpm-lock.yaml"
+audit = "pnpm"
+
+[[engines.lockfiles]]
+path = "testcases/webpack5/pnpm-lock.yaml"
+audit = "pnpm"
+
+[[engines.codeql]]
+language = "rust"
+# CodeQL's Rust extractor supports only build mode none. It still runs cargo
+# (metadata, build scripts and proc macros) with the pinned toolchain.
+build_mode = "none"
+
+[[engines.codeql]]
+language = "javascript-typescript"
+build_mode = "none"
+# Checked-in bundles and generated fixtures are test inputs, not wakaru code.
+paths_ignore = ["**/testcases/**", "**/tests/**", "**/fixtures/**", "**/dist/**", "**/node_modules/**"]
+
+[[engines.hostile]]
+name = "wakaru-decompile"
+description = "wakaru's JavaScript parser and decompiler (the CLI built above, debug build with overflow checks) on each input as a .js file"
+command = ["{cargo_target}/debug/wakaru", "{input}"]
+suffix = ".js"
+
+# ---------------------------------------------------------------------------
+
+[[engines]]
+name = "binwalk"
+path = "rea/third_party/binwalk"
+upstream_record = "third_party/binwalk"
+languages = ["rust"]
+
+[engines.toolchain]
+# binwalk has no rust-toolchain.toml; its quality.yaml uses floating stable.
+# EVO pins the stable release wakaru pins.
+rust = "1.97.0"
+# The fuzz target below.
+rust_nightly = "nightly-2026-11-20"
+# Two of binwalk's doctests (Binwalk::extract and Binwalk::analyze) read
+# /usr/share/man/man2/accept.2.gz from the host, which manpages-dev installs.
+system_setup = "test -f /usr/share/man/man2/accept.2.gz || { sudo -n apt-get update -qq && sudo -n apt-get install -y --no-install-recommends manpages-dev; }"
+
+[engines.build]
+command = "cargo build --locked"
+
+[[engines.tests]]
+name = "rust"
+command = "cargo test --locked --no-fail-fast"
+format = "cargo"
+# binwalk 3.1.0 has no #[test] functions; its tests are 32 doctests.
+
+[[engines.lockfiles]]
+path = "Cargo.lock"
+audit = "cargo-audit"
+
+[[engines.lockfiles]]
+path = "fuzzing/Cargo.lock"
+audit = "cargo-audit"
+
+[[engines.codeql]]
+language = "rust"
+build_mode = "none"
+
+[[engines.hostile]]
+name = "binwalk-scan"
+description = "binwalk's signature scan (no extraction) on each input"
+command = ["{cargo_target}/debug/binwalk", "{input}"]
+suffix = ".bin"
+
+[[engines.fuzz]]
+name = "binwalk-afl"
+# binwalk's own fuzz target (fuzzing/src/main.rs) is AFL++ through cargo-afl,
+# not cargo-fuzz; the afl crate is 0.15.10 in fuzzing/Cargo.lock.
+kind = "cargo-afl"
+directory = "fuzzing"
+binary = "fuzz"
+tool_version = "0.15.10"
+seconds = 600
+
+# ---------------------------------------------------------------------------
+
+[[engines]]
+name = "unblob"
+path = "rea/third_party/unblob"
+upstream_record = "third_party/unblob"
+languages = ["rust", "python"]
+
+[engines.toolchain]
+# rust-toolchain.toml pins 1.92.0.
+rust = "1.92.0"
+# unblob's setup-dependencies action defaults to Python 3.10; the atheris
+# fuzz group needs Python < 3.12.
+python = "3.10"
+# unblob's CI installs uv through astral-sh/setup-uv; this is the uv release.
+uv = "0.11.32"
+# unblob's install-deps.sh: the extractors its handler tests and the CLI call.
+system_setup = "sudo -n ./install-deps.sh"
+
+[engines.build]
+# --no-dev as in unblob's setup-dependencies action: the default dev group
+# includes check and docs, which need Python 3.11 (EVO #237). The import
+# confirms the Rust extension (built into the source tree) loads.
+command = "uv sync --locked --no-dev --group test --group fuzz && uv run --no-sync python -c 'import unblob._rust, unblob.handlers'"
+
+[[engines.tests]]
+name = "rust"
+command = "cargo test --locked --no-fail-fast"
+format = "cargo"
+
+[[engines.tests]]
+name = "python"
+# --with-e2e as in unblob's CI.
+command = "uv run --no-sync pytest -p no:cacheprovider --with-e2e --junitxml={results}/junit-python.xml"
+format = "junit"
+junit = "{results}/junit-python.xml"
+
+# Every unblob test below reads fixtures under tests/integration or tests/files,
+# which upstream keeps in Git LFS. EVO carries none of them
+# (rea/UPSTREAM.json, lfs_files_not_ingested: 2,648 files), so these fail at
+# the pin and are reported as known failures, each with this reason.
+[[engines.known_failures]]
+pattern = "tests.test_handlers::*"
+reason = "Handler integration cases read tests/integration (Git LFS; not in EVO, rea/UPSTREAM.json lfs_files_not_ingested)."
+
+[[engines.known_failures]]
+pattern = "tests.test_cli::test_*[[]*"
+reason = "CLI option cases run unblob on tests/integration/archive/zip/regular/__input__/apple.zip (Git LFS; not in EVO)."
+
+[[engines.known_failures]]
+pattern = "tests.test_processing_suffixes::test_top_level_*"
+reason = "Carve and extract suffix cases read tests/files/suffixes (Git LFS; not in EVO)."
+
+[[engines.known_failures]]
+pattern = "tests.handlers.filesystem.test_extfs::test_reduced_oss_fuzz_extfs_input_is_rejected_without_exception_reports"
+reason = "Reads a minimized OSS-Fuzz input under tests/integration/filesystem/extfs (Git LFS; not in EVO)."
+
+[[engines.lockfiles]]
+path = "Cargo.lock"
+audit = "cargo-audit"
+
+[[engines.lockfiles]]
+path = "uv.lock"
+audit = "osv-uv"
+
+[[engines.lockfiles]]
+path = "flake.lock"
+audit = "none"
+reason = "Nix flake inputs (nixpkgs and build helpers) are not a package ecosystem OSV covers; EVO builds unblob with uv and cargo, not Nix."
+
+[[engines.codeql]]
+language = "rust"
+build_mode = "none"
+
+[[engines.codeql]]
+language = "python"
+build_mode = "none"
+paths_ignore = ["**/tests/**", "**/fuzzing/**"]
+
+[[engines.hostile]]
+name = "unblob-search-chunks"
+description = "unblob's chunk search over every handler, in one process per input batch (tools/rea_engines/harness/unblob_search_chunks.py, the same entry point as upstream's atheris fuzzer)"
+command = ["uv", "run", "--no-sync", "python", "-I", "{evo}/tools/rea_engines/harness/unblob_search_chunks.py", "--timeout", "{input_timeout}", "{inputs_dir}"]
+batch = true
+suffix = ".bin"
+
+[[engines.hostile]]
+name = "unblob-cli"
+description = "the unblob CLI (identify and extract) on each whole SecLists list"
+command = ["uv", "run", "--no-sync", "unblob", "--extract-dir", "{scratch}", "--report", "{scratch}/report.json", "{input}"]
+whole_lists_only = true
+suffix = ".bin"
+
+[[engines.fuzz]]
+name = "unblob-atheris"
+# unblob's own fuzz target, fuzzing/search_chunks_fuzzer.py (atheris).
+kind = "atheris"
+script = "fuzzing/search_chunks_fuzzer.py"
+seconds = 600
+
+# ---------------------------------------------------------------------------
+
+[[engines]]
+name = "jadx-headless-mcp"
+path = "rea/third_party/jadx-headless-mcp"
+upstream_record = "third_party/jadx-headless-mcp"
+languages = ["java-kotlin"]
+
+[engines.toolchain]
+# jadx-headless-mcp's build.yml uses Temurin 17; the wrapper pins Gradle 9.7.1.
+java = "17"
+gradle = "wrapper"
+
+[engines.build]
+command = "./gradlew --no-daemon --stacktrace installDist && ./build/install/jadx-headless-mcp/bin/jadx-headless-mcp --help"
+
+[[engines.tests]]
+name = "kotlin"
+command = "./gradlew --no-daemon --stacktrace test"
+format = "junit"
+junit = "build/test-results/test/*.xml"
+
+[[engines.lockfiles]]
+path = "build.gradle.kts"
+audit = "osv-gradle"
+gradle_command = "./gradlew --no-daemon -q"
+configurations = ["runtimeClasspath", "compileClasspath"]
+
+[[engines.codeql]]
+language = "java-kotlin"
+# Kotlin is analysed only from a traced build.
+build_mode = "manual"
+build_command = "./gradlew --no-daemon --no-build-cache --rerun-tasks classes"
+
+# ---------------------------------------------------------------------------
+
+[[engines]]
+name = "ghidra-nativeaot"
+path = "rea/third_party/ghidra-nativeaot"
+upstream_record = "third_party/ghidra-nativeaot"
+languages = ["java-kotlin"]
+
+[engines.toolchain]
+# Ghidra 12.1.4 is the release REA verifies (rea/scripts/build-ghidra-nativeaot.mjs
+# accepts 12.1.x); it needs Java 21 and bundles a Gradle 9.7.1 wrapper.
+java = "21"
+gradle = "9.7.1"
+
+[engines.toolchain.ghidra]
+version = "12.1.4"
+url = "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.1.4_build/ghidra_12.1.4_PUBLIC_20260921.zip"
+sha256 = "ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db"
+directory = "ghidra_12.1.4_PUBLIC"
+# Tag Ghidra_12.1.4_build; OSV is asked about this commit too.
+commit = "8b6bbb857accdfa20dc5b2f5dea471178c2e9fbc"
+repository = "https://github.com/NationalSecurityAgency/ghidra"
+
+[engines.build]
+# Upstream's main.yml runs `gradle buildExtension`; the zip must hold the jar.
+command = "gradle --no-daemon --stacktrace -PGHIDRA_INSTALL_DIR={ghidra} buildExtension && python3 -I {evo}/tools/rea_engines/harness/check_ghidra_extension.py dist"
+
+[[engines.tests]]
+name = "none"
+command = "true"
+format = "none"
+expected_tests = 0
+expected_tests_reason = "ghidra-nativeaot ships no tests; upstream CI only builds the extension, which the build step checks"
+
+[[engines.lockfiles]]
+path = "build.gradle"
+audit = "osv-gradle"
+gradle_command = "gradle --no-daemon -q -PGHIDRA_INSTALL_DIR={ghidra}"
+configurations = ["runtimeClasspath", "compileClasspath"]
+
+[[engines.codeql]]
+language = "java-kotlin"
+build_mode = "manual"
+build_command = "gradle --no-daemon --no-build-cache --rerun-tasks -PGHIDRA_INSTALL_DIR={ghidra} buildExtension"

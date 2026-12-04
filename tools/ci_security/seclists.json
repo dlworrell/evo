@@ -14,7 +14,8 @@
       "sha256": "ee2241c0f31f3de75bf23c3233190c71f88b03c7129085dc49c8ae3e0b06c401",
       "checks": [
         "rea-regex-time-limit",
-        "rea-qwen-evidence-command"
+        "rea-qwen-evidence-command",
+        "rea-engines"
       ]
     },
     {
@@ -24,7 +25,8 @@
       "checks": [
         "rea-regex-time-limit",
         "rea-cdp-proxy-target",
-        "rea-qwen-evidence-command"
+        "rea-qwen-evidence-command",
+        "rea-engines"
       ]
     },
     {
@@ -56,7 +58,8 @@
       "path": "Fuzzing/FormatString-Jhaddix.txt",
       "sha256": "c8586e9dd6552afcd859fe8d59c92bb5dcef027b4a17a4d412073ac0db9c13bb",
       "checks": [
-        "rea-regex-time-limit"
+        "rea-regex-time-limit",
+        "rea-engines"
       ]
     },
     {
@@ -64,7 +67,8 @@
       "path": "Fuzzing/curl-protocols.txt",
       "sha256": "a0230d4e64b45a1175e0af3f973b6fc5182c4c88e0c0fc20843675d5a07e6383",
       "checks": [
-        "rea-cdp-proxy-target"
+        "rea-cdp-proxy-target",
+        "rea-engines"
       ]
     },
     {
@@ -104,7 +108,8 @@
       "path": "Fuzzing/LFI/LFI-Jhaddix.txt",
       "sha256": "2fe4a8e45cb25ced4cd21344744c7821acdf050ce07bf3299d7ef3529cacf1a3",
       "checks": [
-        "rea-cdp-proxy-target"
+        "rea-cdp-proxy-target",
+        "rea-engines"
       ]
     },
     {
@@ -120,7 +125,40 @@
       "path": "Fuzzing/command-injection-commix.txt",
       "sha256": "e8a3d8e9251ecea011d58994856fb7aae8c9ef9c074d97b3868afbe1240769af",
       "checks": [
-        "rea-qwen-evidence-command"
+        "rea-qwen-evidence-command",
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "xss-polyglots",
+      "path": "Fuzzing/XSS/Polyglots/XSS-Polyglots.txt",
+      "sha256": "6c834cacfcbf17699d91d383a3af500116237d17df83b4c3498caaec5832eafb",
+      "checks": [
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "xss",
+      "path": "Fuzzing/XSS/robot-friendly/XSS-Jhaddix.txt",
+      "sha256": "1b7ec661af015daa7d8d67d3c9032099275e346b503ec8686f8b7df4dca3ca69",
+      "checks": [
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "xxe",
+      "path": "Fuzzing/XXE-Fuzzing.txt",
+      "sha256": "0542e81dea83030b07a10d54583ee73dc089b7981642743a8d65f3c1cd871796",
+      "checks": [
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "numeric-edge",
+      "path": "Fuzzing/numeric-fields-only.txt",
+      "sha256": "08c162fc477db7897a26d3506e211c1b7b6560cb956d485c3275282030e91b82",
+      "checks": [
+        "rea-engines"
       ]
     }
   ]
