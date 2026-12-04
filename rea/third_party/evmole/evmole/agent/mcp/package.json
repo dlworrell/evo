@@ -41,14 +41,20 @@
     "pi"
   ],
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.30.0",
+    "@modelcontextprotocol/sdk": "1.32.0",
     "evmole": "0.9.3",
-    "zod": "4.4.3"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "ajv": "8.20.0"
   },
   "scripts": {
     "test": "node --test --test-isolation=none --test-concurrency=1 tests/server.test.mjs tests/protocol.test.mjs tests/package_smoke.test.mjs"
+  },
+  "overrides": {
+    "body-parser": "2.4.0",
+    "cross-spawn": "7.1.2",
+    "fast-uri": "3.1.7",
+    "proxy-addr": "2.0.8"
   }
 }
