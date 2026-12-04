@@ -77,6 +77,7 @@ assets, and symbolic links with their targets) and how to get them.
 | pwntools | <https://github.com/Gallopsled/pwntools> | 4.15.0 | `3ad86ec5adab1abf9781ca7552a6f5d7cff7a33c` | MIT, with GPL and BSD-2-Clause parts under `pwnlib/constants` and `pwnlib/data`; upstream `LICENSE-pwntools.txt` and the `LICENSE.txt` files there | `pwntools/pwntools` | `pwntools/README.md`, `.github/workflows/real-binary-layout.yml` |
 | WABT | <https://github.com/WebAssembly/wabt> | 1.0.42 | `ff0ef7e0009402740c805a9744c09b05be063e48` | Apache-2.0, upstream `LICENSE` | `wabt/wabt` | `wabt/README.md`, `../src/wasm/WabtRelease.ts` |
 | EVMole | <https://github.com/cdump/evmole> | 0.9.3 | `0409707c2efef11a9043f9b4505cad5719054a7e` | MIT, upstream `LICENSE` | `evmole/evmole` | `evmole/README.md`, `../package.json` (`evmole` 0.9.3) |
+| web-network-captures: mitmproxy | <https://github.com/mitmproxy/mitmproxy> | v12.2.3 | `6c09d56e4c29a92f5ad01b03199977584b8ea14f` | MIT, upstream `LICENSE` (bundled click: BSD-3-Clause; kaitaistruct formats: MIT or CC0) | `web-network-captures/mitmproxy` | `web-network-captures/README.md`, `.github/workflows/real-web-network-captures.yml` |
 
 WABT's own git submodules are vendored inside it at WABT's gitlinks, each
 recorded on its own (`--pin-source gitlink:third_party/wabt/wabt`):
@@ -84,3 +85,8 @@ recorded on its own (`--pin-source gitlink:third_party/wabt/wabt`):
 its `README.md`), `simde` (MIT, `COPYING`; the `simde/` headers only, without
 its test suite and Docker files), `testsuite` (Apache-2.0), `uvwasi` (MIT) and
 `wasm-c-api` (Apache-2.0).
+
+`web-network-captures` has a single native engine, mitmproxy, which is
+vendored. Its npm upstreams (har-schema, jsonc-parser, lossless-json, AJV,
+ajv-formats) are exact packages in REA's own `package-lock.json` and are
+audited there, so they are not vendored again.

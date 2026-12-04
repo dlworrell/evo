@@ -574,6 +574,29 @@
       "tree_sha256": "29f232056b2805b8cb477595585fdbb68cd0ae4325a04378ca4908d3fe9c948f",
       "file_count": 66,
       "license_files": ["LICENSE"]
+    },
+    {
+      "path": "third_party/web-network-captures/mitmproxy",
+      "repository": "https://github.com/mitmproxy/mitmproxy.git",
+      "release": "v12.2.3",
+      "commit": "6c09d56e4c29a92f5ad01b03199977584b8ea14f",
+      "pin_source": "third_party/web-network-captures/README.md",
+      "tree_sha256": "198a8c88e3e347835e4805147d07260662d2debee6a87180533143da6a76ef7d",
+      "file_count": 1292,
+      "license_files": ["LICENSE"],
+      "symlinks_not_ingested": {
+        "docs/src/examples": "../../examples"
+      },
+      "excluded": {
+        "patterns": [
+          "docs/raw",
+          "test/wg-test-client/*-*",
+          "test/mitmproxy/data/flows/diff_data.*"
+        ],
+        "count": 19,
+        "bytes": 25183886,
+        "reason": "Deliberately excluded: OmniGraffle design sources for the documentation diagrams (docs/raw); the prebuilt WireGuard test-client executables that test_mode_servers.py launches (their LICENSE, README and test.conf are kept); and the recorded test flows diff_data.har and diff_data.mitm, which contain a Google OAuth bearer token that GitHub push protection refuses (test_savehar.py globs the flows directory, so only their own test case is dropped). To get them, clone https://github.com/mitmproxy/mitmproxy.git at 6c09d56e4c29a92f5ad01b03199977584b8ea14f and copy the files matching patterns into rea/third_party/web-network-captures/mitmproxy."
+      }
     }
   ]
 }
