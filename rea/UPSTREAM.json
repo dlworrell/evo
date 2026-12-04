@@ -295,5 +295,33 @@
       "symlinks_not_ingested": ["CLAUDE.md"]
     }
   ],
-  "submodules_not_ingested": []
+  "submodules_not_ingested": [],
+  "vendored_engines": [
+    {
+      "path": "third_party/pwndbg/pwndbg",
+      "repository": "https://github.com/pwndbg/pwndbg.git",
+      "release": "2026.09.15",
+      "commit": "55596aa676a2756efb8d67034f31675170eabe48",
+      "pin_source": "third_party/pwndbg/README.md",
+      "tree_sha256": "4b3477a81002efe465b1b45ec8b87c3aec54d69f14e17fed918a33b2514a19c7",
+      "file_count": 850,
+      "license_files": ["LICENSE.md"],
+      "symlinks_not_ingested": {
+        "tests/binaries/host/glibcs/2.33/ld-linux-x86-64.so.2": "ld-2.33.so",
+        "tests/binaries/host/glibcs/2.33/libc.so.6": "libc-2.33.so",
+        "tests/binaries/host/glibcs/2.33/libpthread.so.0": "libpthread-2.33.so"
+      },
+      "excluded": {
+        "patterns": [
+          "docs/assets/videos",
+          "docs/assets/caps",
+          "docs/CHEATSHEET.pdf",
+          "tests/binaries/host/glibcs"
+        ],
+        "count": 60,
+        "bytes": 34172208,
+        "reason": "Deliberately excluded: documentation videos, screenshots and PDF (docs only), and prebuilt glibc 2.33 binaries with debug info that only the glibc-2.33 heap tests load (LGPL object code EVO does not redistribute). To get them, clone https://github.com/pwndbg/pwndbg.git at 55596aa676a2756efb8d67034f31675170eabe48 and copy the files matching patterns into rea/third_party/pwndbg/pwndbg."
+      }
+    }
+  ]
 }

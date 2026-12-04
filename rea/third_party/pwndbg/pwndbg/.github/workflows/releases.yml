@@ -1,0 +1,135 @@
+name: Releases manual
+
+on: workflow_dispatch
+
+jobs:
+  releases-linux-cross:
+    strategy:
+      fail-fast: false
+      matrix:
+        attribute: [
+          # gdb
+          pwndbg-gdb-cross-arm32-tarball,
+          pwndbg-gdb-cross-riscv64-tarball,
+          pwndbg-gdb-cross-s390x-tarball,
+          pwndbg-gdb-cross-ppc64le-tarball,
+          pwndbg-gdb-cross-x86_32-tarball,
+          pwndbg-gdb-cross-loong64-tarball,
+
+          # lldb
+          pwndbg-lldb-cross-arm32-tarball,
+          pwndbg-lldb-cross-riscv64-tarball,
+          pwndbg-lldb-cross-s390x-tarball,
+          pwndbg-lldb-cross-ppc64le-tarball,
+          pwndbg-lldb-cross-x86_32-tarball,
+          pwndbg-lldb-cross-loong64-tarball,
+        ]
+    runs-on: ubuntu-24.04-arm  # aarch64-linux
+    timeout-minutes: 60
+    permissions:
+      contents: write  # IMPORTANT: this permission is mandatory for github-release upload
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: cachix/install-nix-action@630ae543ea3a38a9a4166f03376c02c50f408342 # v31.11.0
+      with:
+        nix_path: nixpkgs=channel:nixos-unstable
+
+    - name: build ${{ matrix.attribute }}
+      run: nix build '.#${{ matrix.attribute }}' --accept-flake-config -o dist-tarball
+
+    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: ${{ matrix.os }}_${{ matrix.attribute }}
+        retention-days: 90
+        path: ./dist-tarball/*
+
+    - name: release
+      uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
+      with:
+        files: |
+          ./dist-tarball/*
+        draft: true
+
+  releases-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [
+          ubuntu-latest,  # x86_64-linux
+          ubuntu-24.04-arm,  # aarch64-linux
+        ]
+        attribute: [
+          pwndbg-gdb-portable-tarball,
+          pwndbg-gdb-portable-rpm,
+          pwndbg-gdb-portable-deb,
+          pwndbg-gdb-portable-apk,
+          pwndbg-gdb-portable-archlinux,
+          pwndbg-lldb-portable-tarball,
+          pwndbg-lldb-portable-rpm,
+          pwndbg-lldb-portable-deb,
+          pwndbg-lldb-portable-apk,
+          pwndbg-lldb-portable-archlinux,
+        ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: write  # IMPORTANT: this permission is mandatory for github-release upload
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: cachix/install-nix-action@630ae543ea3a38a9a4166f03376c02c50f408342 # v31.11.0
+      with:
+        nix_path: nixpkgs=channel:nixos-unstable
+
+    - name: build ${{ matrix.attribute }}
+      run: nix build '.#${{ matrix.attribute }}' --accept-flake-config -o dist-tarball
+
+    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: ${{ matrix.os }}_${{ matrix.attribute }}
+        retention-days: 90
+        path: ./dist-tarball/*
+
+    - name: release
+      uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
+      with:
+        files: |
+          ./dist-tarball/*
+        draft: true
+
+  releases-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [
+          macos-15-intel,  # x86_64-darwin
+          macos-15,  # aarch64-darwin
+        ]
+        attribute: [
+          pwndbg-lldb-portable-tarball,
+          pwndbg-gdb-portable-tarball,
+        ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    permissions:
+      contents: write  # IMPORTANT: this permission is mandatory for github-release upload
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: cachix/install-nix-action@630ae543ea3a38a9a4166f03376c02c50f408342 # v31.11.0
+      with:
+        nix_path: nixpkgs=channel:nixos-unstable
+
+    - name: build ${{ matrix.attribute }}
+      run: nix build '.#${{ matrix.attribute }}' --accept-flake-config -o dist-tarball
+
+    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: ${{ matrix.os }}_${{ matrix.attribute }}
+        retention-days: 90
+        path: ./dist-tarball/*
+
+    - name: release
+      uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
+      with:
+        files: |
+          ./dist-tarball/*
+        draft: true

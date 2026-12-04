@@ -58,3 +58,19 @@ extractors or download/install firmware engines during analysis.
 On updates: inspect actual pinned CLI and report producers, preserve licenses,
 update gitlinks/release records, run report regressions and the real firmware
 lane. See [firmware setup and coverage](../docs/firmware-analysis.md).
+
+## Engines EVO vendors
+
+EVO only (owner decision 2026-12-03, recorded in `../LOCAL-CHANGES.md`).
+REA integrates these engines without a git submodule: each is a caller-supplied
+tool or a package whose release REA pins in its own source. EVO vendors each
+engine's upstream source, at the commit that pin names, under
+`third_party/<engine>/<project>`, so it can be built, tested and scanned like
+the submodules above. REA's adapters, packages and verification lanes do not
+use these copies. Each has its own entry under `vendored_engines` in
+`../UPSTREAM.json`, with its tree digest, the files left out (large binary
+assets, and symbolic links with their targets) and how to get them.
+
+| Engine | Source | Release | Pinned commit | License | Vendored at | Pin named in |
+| --- | --- | --- | --- | --- | --- | --- |
+| pwndbg | <https://github.com/pwndbg/pwndbg> | 2026.09.15 | `55596aa676a2756efb8d67034f31675170eabe48` | MIT, upstream `LICENSE.md` | `pwndbg/pwndbg` | `pwndbg/README.md`, `.github/workflows/real-recorded-crash.yml` |
