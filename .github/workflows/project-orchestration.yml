@@ -4,6 +4,9 @@ on:
   push:
     branches: [main, dev-daily, fitment]
   pull_request:
+    # Promotion and release PRs (into fitment and main) skip: the push run on
+    # the same commit feeds the gates (EVO ADR-0049 Amendment 2).
+    branches-ignore: [main, fitment]
     paths:
       - 'src/project_orchestration*.c'
       - 'src/internal/project_orchestration*.h'

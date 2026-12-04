@@ -7,6 +7,9 @@ on:
     paths-ignore:
       - 'rea/**'
   pull_request:
+    # Promotion and release PRs (into fitment and main) skip: the push run on
+    # the same commit feeds the gates (EVO ADR-0049 Amendment 2).
+    branches-ignore: [main, fitment]
     paths-ignore:
       - 'rea/**'
   workflow_dispatch:
