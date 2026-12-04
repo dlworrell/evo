@@ -74,3 +74,4 @@ assets, and symbolic links with their targets) and how to get them.
 | Engine | Source | Release | Pinned commit | License | Vendored at | Pin named in |
 | --- | --- | --- | --- | --- | --- | --- |
 | pwndbg | <https://github.com/pwndbg/pwndbg> | 2026.09.15 | `55596aa676a2756efb8d67034f31675170eabe48` | MIT, upstream `LICENSE.md` | `pwndbg/pwndbg` | `pwndbg/README.md`, `.github/workflows/real-recorded-crash.yml` |
+| pwntools | <https://github.com/Gallopsled/pwntools> | 4.15.0 | `3ad86ec5adab1abf9781ca7552a6f5d7cff7a33c` | MIT, with GPL and BSD-2-Clause parts under `pwnlib/constants` and `pwnlib/data`; upstream `LICENSE-pwntools.txt` and the `LICENSE.txt` files there | `pwntools/pwntools` | `pwntools/README.md`, `.github/workflows/real-binary-layout.yml` |
