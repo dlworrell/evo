@@ -53,6 +53,9 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 | b17ee95          | scripts/verify-apktool.mjs, scripts/verify-adb.mjs, scripts/verify/apple/macho-occurrences.mjs                      | Size, digest and mode read once or through one descriptor (js/file-system-race)                | Not offered yet |
 | b17ee95          | scripts/lib/verifier-file-snapshot-owner.mts                                                                        | Snapshot file opened before any lstat (js/file-system-race)                                    | Not offered yet |
 | b17ee95          | scripts/verify-windows-native.mjs, scripts/verify-qwen-client.mjs                                                   | Mixed-separator helper; Evidence path passed as base64 (CodeQL sanitization rules)             | Not offered yet |
+| 9a54612          | scripts/fixtures/page-cdp-proxy.mjs, tests/evaluation/pageCdpProxy.test.ts                                          | Proxy upstream matched as exact http://127.0.0.1:<port> text (SecLists SL-1)                   | Not offered yet |
+| bd4b5c6          | scripts/fixtures/page-cdp-proxy.mjs, tests/evaluation/pageCdpProxy.test.ts                                          | Page ids without dots, so .. cannot reach /devtools/ upstream (SecLists SL-2)                  | Not offered yet |
+| 4e48c36          | scripts/verify/clients/evidence-read-command.mjs (+ .d.mts), scripts/verify-qwen-client.mjs                         | Qwen Evidence read command in its own module, testable with hostile names                      | Not offered yet |
 
 ## Vendored layout
 
