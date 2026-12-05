@@ -9,6 +9,15 @@ with its repository, pinned commit, tree SHA-256, license files and any Git LFS
 files left out (``--vendored PATH=CHECKOUT``, a clean checkout at the pinned
 commit). The others are listed under ``submodules_not_ingested``.
 
+``engine`` records an upstream engine that REA integrates without a submodule
+(a caller-supplied tool or package whose release REA pins in its own source) and
+that EVO vendors under ``rea/<path>`` (owner decision 2026-12-03). The entry, under
+``vendored_engines``, names the REA file that pins the release (``--pin-source``),
+which must contain the full commit, or ``gitlink:<parent>`` for a submodule of an
+engine recorded at ``<parent>``. Files matching ``--exclude`` (large binary assets)
+are left out and listed with their size and how to get them; ``--copy`` copies the
+checkout's files into ``rea/<path>`` first.
+
 ``check`` recomputes the tree digest over the files EVO tracks under ``rea/``,
 and each vendored submodule's digest over the files under its path.
 A match means ``rea/`` is exactly the recorded upstream tree. A difference is
@@ -30,9 +39,11 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fnmatch
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -164,6 +175,115 @@ def vendor_record(sub: dict, checkout: Path, rea: Path) -> dict:
     return entry
 
 
+def _excluded(rel: str, patterns: list[str]) -> bool:
+    """``rel`` matches a pattern, or lies under a directory a pattern names."""
+    return any(fnmatch.fnmatchcase(rel, pat) or rel.startswith(pat.rstrip("/") + "/") for pat in patterns)
+
+
+def _vendored_entries(data: dict) -> list[dict]:
+    return list(data.get("vendored_submodules") or []) + list(data.get("vendored_engines") or [])
+
+
+def _check_pin(rea: Path, data: dict, path: str, commit: str, release: str | None, pin_source: str) -> None:
+    """The REA file ``pin_source`` names this commit (and release), or a recorded parent engine's gitlink does."""
+    if pin_source.startswith("gitlink:"):
+        parent = pin_source[len("gitlink:"):].strip("/")
+        entry = next((e for e in _vendored_entries(data) if e["path"] == parent), None)
+        if entry is None:
+            raise UpstreamError(f"{pin_source}: no vendored engine is recorded at {parent}; record it first")
+        rel = path[len(parent) + 1:] if path.startswith(parent + "/") else None
+        pinned = {s["path"]: s["commit"] for s in entry.get("submodules") or []}
+        if rel is None or rel not in pinned:
+            raise UpstreamError(f"{path} is not a submodule of the engine at {parent}")
+        if pinned[rel] != commit:
+            raise UpstreamError(f"checkout is at {commit[:12]}, but {parent} pins {rel} to {pinned[rel][:12]}")
+        return
+    source = rea / pin_source
+    if not source.is_file():
+        raise UpstreamError(f"--pin-source {pin_source}: no such file under {rea}")
+    text = source.read_text(encoding="utf-8", errors="replace")
+    if commit not in text:
+        raise UpstreamError(f"{pin_source} does not name commit {commit}; REA does not pin this checkout")
+    if release and release not in text:
+        raise UpstreamError(f"{pin_source} does not name release {release}")
+
+
+def engine_record(checkout: Path, path: str, rea: Path, pin_source: str, release: str | None = None,
+                  repository: str | None = None, excludes: list[str] | None = None,
+                  copy: bool = False, exclude_reason: str | None = None) -> dict:
+    """Record an engine vendored into ``rea/<path>`` from a clean checkout of the commit REA pins."""
+    path = path.strip("/")
+    data = load(rea)
+    if git(checkout, "status", "--porcelain", "--untracked-files=no").strip():
+        raise UpstreamError(f"{checkout} has local changes")
+    commit = git(checkout, "rev-parse", "HEAD").strip()
+    _check_pin(rea, data, path, commit, release, pin_source)
+    clash = [e["path"] for e in data.get("vendored_submodules") or [] if e["path"] == path]
+    if clash:
+        raise UpstreamError(f"{path} is a vendored submodule; record it with record --vendored")
+    if repository is None:
+        repository = git(checkout, "remote", "get-url", "origin").strip()
+    excludes = list(excludes or [])
+    links: list[str] = []
+    tracked, nested = upstream_files(checkout, links)
+    lfs = lfs_files(checkout, tracked)
+    left_out = sorted(f for f in set(tracked) - set(lfs) if _excluded(f, excludes))
+    files = sorted(set(tracked) - set(lfs) - set(left_out))
+    target = rea / path
+    if copy:
+        known = {e["path"] for e in data.get("vendored_engines") or []}
+        if target.exists() and path not in known and any(target.iterdir()):
+            raise UpstreamError(f"rea/{path} exists and is not a recorded engine; refusing to copy over it")
+        for rel in files:
+            dest = target / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(checkout / rel, dest)
+            dest.chmod(0o755 if os.access(checkout / rel, os.X_OK) else 0o644)
+    digest = tree_digest(checkout, files, skip_evo_owned=False)
+    if tree_digest(target, files, skip_evo_owned=False) != digest:
+        raise UpstreamError(f"rea/{path} does not match {checkout}; copy the tree first (or pass --copy)")
+    on_disk = [f for f in lfs + links + left_out if os.path.lexists(target / f)]
+    if on_disk:
+        raise UpstreamError(f"rea/{path} holds excluded files, LFS pointers or links, e.g. {on_disk[0]}; remove them")
+    entry = {"path": path, "repository": repository, "release": release, "commit": commit,
+             "pin_source": pin_source, "tree_sha256": digest, "file_count": len(files),
+             "license_files": sorted(f for f in files if "/" not in f
+                                     and f.upper().startswith(("LICENSE", "COPYING", "NOTICE")))}
+    if release is None:
+        del entry["release"]
+    if nested:
+        entry["submodules"] = sorted(nested, key=lambda s: s["path"])
+    if links:
+        # Targets are kept so a build can recreate the links in a scratch copy.
+        entry["symlinks_not_ingested"] = {rel: os.readlink(checkout / rel) for rel in sorted(links)}
+    if lfs:
+        entry["lfs_files_not_ingested"] = {
+            "count": len(lfs),
+            "reason": (f"Deliberately excluded: the vendored tree is plain files. To get them, clone "
+                       f"{repository} at {commit}, run git lfs pull, and copy the files under top_paths "
+                       f"into rea/{path}."),
+            "top_paths": sorted({"/".join(f.split("/")[:2]) for f in lfs}),
+        }
+    if left_out:
+        entry["excluded"] = {
+            "patterns": excludes,
+            "count": len(left_out),
+            "bytes": sum((checkout / f).stat().st_size for f in left_out),
+            "reason": (f"Deliberately excluded: {exclude_reason or 'large binary assets'}. To get them, "
+                       f"clone {repository} at {commit} and copy the files matching patterns into "
+                       f"rea/{path}."),
+        }
+    engines = [e for e in data.get("vendored_engines") or [] if e["path"] != path] + [entry]
+    engines.sort(key=lambda e: e["path"])
+    paths = {e["path"] for e in engines}
+    for parent in engines:  # which of a recorded engine's own submodules are vendored too
+        for sub in parent.get("submodules") or []:
+            sub["vendored"] = f"{parent['path']}/{sub['path']}" in paths
+    data["vendored_engines"] = engines
+    (rea / "UPSTREAM.json").write_text(dumps(data) + "\n", encoding="utf-8")
+    return entry
+
+
 def record(checkout: Path, repository: str, rea: Path, now: dt.datetime,
            vendored: dict[str, Path] | None = None) -> dict:
     if git(checkout, "status", "--porcelain", "--untracked-files=no").strip():
@@ -184,6 +304,7 @@ def record(checkout: Path, repository: str, rea: Path, now: dt.datetime,
         raise UpstreamError(f"not a submodule of {commit[:12]}: {', '.join(unknown)}")
     vendored_entries = [vendor_record(s, vendored[s["path"]], rea) for s in submodules if s["path"] in vendored]
     retrieved = now.isoformat(timespec="seconds")
+    previous: dict = {}
     if (rea / "UPSTREAM.json").is_file():
         try:
             previous = load(rea)
@@ -204,6 +325,8 @@ def record(checkout: Path, repository: str, rea: Path, now: dt.datetime,
         "submodules_not_ingested": sorted((s for s in submodules if s["path"] not in vendored),
                                           key=lambda s: s["path"]),
     }
+    if previous.get("vendored_engines"):
+        data["vendored_engines"] = previous["vendored_engines"]  # not REA submodules: kept across a re-record, checked by check
     (rea / "UPSTREAM.json").write_text(dumps(data) + "\n", encoding="utf-8")
     return data
 
@@ -262,7 +385,8 @@ def local_changes(rea: Path) -> int:
 def check(rea: Path) -> tuple[bool, str]:
     data = load(rea)
     files = evo_files(rea)
-    vendored = data.get("vendored_submodules") or []
+    # Deepest paths first, so an engine's own vendored submodules are taken out of its files.
+    vendored = sorted(_vendored_entries(data), key=lambda e: -len(e["path"]))
     differs = []
     for entry in vendored:
         prefix = entry["path"].rstrip("/") + "/"
@@ -273,7 +397,9 @@ def check(rea: Path) -> tuple[bool, str]:
     if tree_digest(rea, files) != data["tree_sha256"]:
         differs.insert(0, "REA")
     if not differs:
-        extra = f" and {len(vendored)} vendored submodule(s)" if vendored else ""
+        counts = [(len(data.get(key) or []), label) for key, label in
+                  (("vendored_submodules", "vendored submodule(s)"), ("vendored_engines", "vendored engine(s)"))]
+        extra = "".join(f" and {n} {label}" for n, label in counts if n)
         return True, f"rea/ matches {data['repository']} at {data['commit'][:12]}{extra}"
     count = local_changes(rea)
     where = ", ".join(differs)
@@ -292,6 +418,18 @@ def main(argv: list[str] | None = None) -> int:
     rec.add_argument("--rea", type=Path, default=Path(__file__).resolve().parents[2] / "rea")
     rec.add_argument("--vendored", action="append", default=[], metavar="PATH=CHECKOUT",
                      help="a submodule copied into rea/PATH, from a clean checkout at its pinned commit")
+    eng = sub.add_parser("engine", help="record an engine EVO vendors that is not a REA submodule")
+    eng.add_argument("checkout", type=Path, help="clean checkout of the engine at the commit REA pins")
+    eng.add_argument("--path", required=True, help="where it is vendored, relative to rea/")
+    eng.add_argument("--pin-source", required=True,
+                     help="REA file naming the pinned commit, or gitlink:PARENT for an engine's submodule")
+    eng.add_argument("--release", help="release tag REA pins (must appear in --pin-source)")
+    eng.add_argument("--repository", help="defaults to the checkout's origin URL")
+    eng.add_argument("--exclude", action="append", default=[], metavar="GLOB",
+                     help="leave out files matching GLOB or under directory GLOB (repeatable)")
+    eng.add_argument("--exclude-reason", help="why the excluded files are left out, for the record")
+    eng.add_argument("--copy", action="store_true", help="copy the checkout's files into rea/PATH first")
+    eng.add_argument("--rea", type=Path, default=Path(__file__).resolve().parents[2] / "rea")
     chk = sub.add_parser("check", help="verify rea/ against rea/UPSTREAM.json")
     chk.add_argument("--rea", type=Path, default=Path(__file__).resolve().parents[2] / "rea")
     args = parser.parse_args(argv)
@@ -306,6 +444,13 @@ def main(argv: list[str] | None = None) -> int:
             data = record(args.checkout, args.repository, args.rea, dt.datetime.now(dt.timezone.utc), vendored)
             print(f"recorded {data['repository']} {data['commit']} ({data['file_count']} files, "
                   f"tree {data['tree_sha256'][:16]}…)")
+            return 0
+        if args.command == "engine":
+            entry = engine_record(args.checkout, args.path, args.rea, args.pin_source, args.release,
+                                  args.repository, args.exclude, args.copy, args.exclude_reason)
+            left = entry.get("excluded", {}).get("count", 0)
+            print(f"recorded {entry['path']} {entry['commit']} ({entry['file_count']} files, {left} excluded, "
+                  f"tree {entry['tree_sha256'][:16]}…)")
             return 0
         ok, message = check(args.rea)
         print(message, file=sys.stdout if ok else sys.stderr)

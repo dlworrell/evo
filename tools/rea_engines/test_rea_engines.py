@@ -10,6 +10,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -274,6 +275,182 @@ class AggregateTests(unittest.TestCase):
             self.assertEqual(re_.issue_bodies(report, Path(tmp), "https://run"), 1)
             body = Path(tmp, "binwalk.md").read_text()
         self.assertTrue(body.startswith("# REA engine findings: binwalk at 4fdab3d44fda"))
+
+
+def _zip(members: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as bundle:
+        for name, data in members.items():
+            bundle.writestr(name, data)
+    return buffer.getvalue()
+
+
+class InstallArchiveTests(unittest.TestCase):
+    """The security refusals in setup: a pinned digest and safe member paths (fitment #251)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dest = Path(self.tmp.name) / "work"
+
+    def spec(self, payload: bytes, digest: str | None = None) -> dict:
+        return {"url": "https://example.invalid/ghidra.zip", "directory": "ghidra_x",
+                "sha256": digest or hashlib.sha256(payload).hexdigest()}
+
+    def install(self, payload: bytes, spec: dict):
+        with mock.patch.object(re_.urllib.request, "urlopen", return_value=io.BytesIO(payload)) as opened:
+            return re_.install_archive(spec, self.dest), opened
+
+    def test_wrong_digest_raises_and_leaves_nothing(self):
+        payload = _zip({"ghidra_x/README": b"x"})
+        with self.assertRaisesRegex(ValueError, "does not match the pinned"):
+            self.install(payload, self.spec(payload, digest="0" * 64))
+        self.assertEqual(sorted(p.name for p in self.dest.iterdir()), [])
+
+    def test_unsafe_member_paths_are_refused_before_extraction(self):
+        for unsafe in ("../escape", "/abs/escape", "ghidra_x/../../escape"):
+            with self.subTest(member=unsafe):
+                payload = _zip({"ghidra_x/README": b"ok", unsafe: b"bad"})
+                with self.assertRaisesRegex(ValueError, "unsafe path in archive"):
+                    self.install(payload, self.spec(payload))
+                self.assertFalse((self.dest / "ghidra_x").exists())
+                self.assertFalse((Path(self.tmp.name) / "escape").exists())
+
+    def test_matching_digest_extracts_marks_and_makes_scripts_executable(self):
+        payload = _zip({"ghidra_x/support/analyzeHeadless": b"#!/bin/sh\n",
+                        "ghidra_x/support/launch.sh": b"#!/bin/sh\n",
+                        "ghidra_x/bin/tool": b"#!/bin/sh\n",
+                        "ghidra_x/docs/notes.txt": b"text"})
+        spec = self.spec(payload)
+        target, _ = self.install(payload, spec)
+        self.assertEqual((target / ".rea-engines-sha256").read_text().strip(), spec["sha256"])
+        for script in ("support/analyzeHeadless", "support/launch.sh", "bin/tool"):
+            self.assertTrue(os.access(target / script, os.X_OK), script)
+        self.assertFalse(os.access(target / "docs/notes.txt", os.X_OK))
+        self.assertFalse(list(self.dest.glob("*.partial")))
+
+    def test_cached_marker_skips_the_download(self):
+        payload = _zip({"ghidra_x/README": b"x"})
+        spec = self.spec(payload)
+        self.install(payload, spec)
+        target, opened = self.install(b"not used", spec)
+        opened.assert_not_called()
+        self.assertEqual(target, self.dest / "ghidra_x")
+
+
+def _run(output: str = "", returncode: int | None = 0, timed_out: bool = False, maxrss_kib: int = 0) -> re_.Run:
+    return re_.Run(returncode=returncode, timed_out=timed_out, seconds=0.1, output=output, maxrss_kib=maxrss_kib)
+
+
+def _events(*events: dict) -> str:
+    return "\n".join(["harness banner"] + [json.dumps(e) for e in events]) + "\n"
+
+
+class BatchOutcomesTests(unittest.TestCase):
+    """The batch hostile-input harness's JSON lines decide each verdict (fitment #252)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.batch = self.root / "inputs"
+        self.batch.mkdir()
+        for name in ("a", "b", "c"):
+            (self.batch / name).write_bytes(name.encode())
+        self.crashes = self.root / "crashes"
+
+    def outcomes(self, run: re_.Run, limit_mib: int = 1):
+        findings: dict = {}
+        ran, problem = re_.batch_outcomes(run, limit_mib, findings, self.crashes, self.batch)
+        return ran, problem, list(findings.values())
+
+    def test_clean_run(self):
+        ran, problem, findings = self.outcomes(_run(_events(
+            {"event": "start", "input": "a"}, {"event": "done", "input": "a"},
+            {"event": "start", "input": "b"}, {"event": "done", "input": "b"})))
+        self.assertEqual((ran, problem, findings), (2, "", []))
+
+    def test_handler_exception_is_a_finding_with_the_input_kept(self):
+        ran, problem, findings = self.outcomes(_run(_events(
+            {"event": "done", "input": "a"},
+            {"event": "done", "input": "b", "finding": "handler exception", "detail": "ValueError: bad"})))
+        self.assertEqual((ran, problem), (2, ""))
+        self.assertEqual([f["kind"] for f in findings], ["handler exception"])
+        self.assertEqual(findings[0]["inputs"], ["b"])
+        self.assertEqual((self.crashes / "b").read_bytes(), b"b")
+
+    def test_rss_growth_over_the_limit_is_unbounded_memory(self):
+        _, _, findings = self.outcomes(_run(_events(
+            {"event": "done", "input": "a", "rss_growth_kib": 1024},
+            {"event": "done", "input": "b", "rss_growth_kib": 1025})), limit_mib=1)
+        self.assertEqual([(f["kind"], f["inputs"]) for f in findings], [("unbounded memory", ["b"])])
+
+    def test_timeout_is_attributed_to_the_last_started_input(self):
+        ran, problem, findings = self.outcomes(_run(_events(
+            {"event": "start", "input": "a"}, {"event": "done", "input": "a"},
+            {"event": "start", "input": "c"}), returncode=None, timed_out=True))
+        self.assertEqual((ran, problem), (1, ""))
+        self.assertEqual([(f["kind"], f["inputs"]) for f in findings], [("hang", ["c"])])
+
+    def test_harness_failing_before_any_input_is_reported(self):
+        ran, problem, findings = self.outcomes(_run("ImportError: no module\n", returncode=1))
+        self.assertEqual((ran, findings), (0, []))
+        self.assertIn("harness failed before any input (exit 1)", problem)
+
+
+class RunHostileTargetTests(unittest.TestCase):
+    """A target failing on every input is indeterminate, not a finding (fitment #252)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.results = Path(tmp.name) / "results"
+        patches = [mock.patch.dict(os.environ, {"REA_ENGINES_WORK": str(Path(tmp.name) / "work")}),
+                   mock.patch.object(re_, "engine_env", return_value={})]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.engine = {"name": "unblob", "path": "rea/third_party/unblob"}
+        self.inputs = [("list1.0", b"one", False), ("list1.1", b"two", False), ("list2.0", b"three", True)]
+
+    def hostile(self, runs, target=None):
+        result = re_.Result("unblob", "hostile")
+        target = target or {"name": "cli", "command": ["engine", "{input}"]}
+        side = runs if isinstance(runs, list) else None
+        with mock.patch.object(re_, "run_command", side_effect=side, return_value=None if side else runs):
+            status, summary = re_.run_hostile_target({}, self.engine, self.results, target, self.inputs, result)
+        return status, summary, result
+
+    def test_all_inputs_handled_passes(self):
+        status, summary, _ = self.hostile(_run())
+        self.assertEqual(status, re_.PASS)
+        self.assertIn("3 inputs", summary)
+
+    def test_failing_on_every_input_is_indeterminate(self):
+        status, summary, result = self.hostile(_run("thread 'main' panicked at src/x.rs:1", returncode=101))
+        self.assertEqual(status, re_.INDETERMINATE)
+        self.assertIn("exited non-zero on all 3 inputs", summary)
+        # The signature is kept for triage, but the verdict does not count it as a finding.
+        self.assertEqual([(i["kind"], i["count"]) for i in result.items], [("panic", 3)])
+
+    def test_some_inputs_failing_is_a_finding(self):
+        status, _, result = self.hostile([_run(), _run("thread 'main' panicked at src/x.rs:1", returncode=101), _run()])
+        self.assertEqual(status, re_.FINDING)
+        self.assertEqual([i["kind"] for i in result.items], ["panic"])
+
+    def test_a_target_that_cannot_start_is_indeterminate(self):
+        status, summary, _ = self.hostile(_run("No such file", returncode=None))
+        self.assertEqual(status, re_.INDETERMINATE)
+        self.assertIn("cannot start the target", summary)
+
+    def test_batch_target_counts_every_done_input_as_accepted(self):
+        target = {"name": "chunks", "batch": True, "command": ["harness", "{inputs_dir}"]}
+        output = _events({"event": "done", "input": "list1.0"}, {"event": "done", "input": "list1.1"},
+                         {"event": "done", "input": "list2.0", "finding": "handler exception", "detail": "E"})
+        status, summary, result = self.hostile(_run(output), target)
+        self.assertEqual(status, re_.FINDING)
+        self.assertIn("3 exited 0", summary)
+        self.assertEqual([i["kind"] for i in result.items], ["handler exception"])
 
 
 if __name__ == "__main__":

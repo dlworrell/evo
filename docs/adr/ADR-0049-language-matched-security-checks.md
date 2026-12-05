@@ -171,3 +171,52 @@ and bug check against them. The decisions above do not cover them well:
 - A full run takes several runner-hours. Pull requests into `dev-daily` that
   do not touch the engines skip it, and the aggregate still reports.
 
+
+## Amendment 2 (2026-12-04): one run per commit on promotions and releases
+
+Status: Proposed. It is accepted when the owner merges the pull request that
+adds it.
+
+### Context
+
+Every workflow runs on `push` to `dev-daily`, `fitment` and `main` and on
+every `pull_request`. Under the Catylist ADR-0013 flow, the only pull requests
+into `fitment` are promotions from `dev-daily`, and the only pull requests into
+`main` are release candidates from `fitment`. The head of such a pull request
+is the commit the push run already tested. So each workflow ran twice on the
+same commit. Release candidate #228 carried 161 check runs on one commit, and
+CodeQL, the sanitizers, AES-SEC-001 governance and the SecLists checks each
+ran twice.
+
+The push runs cannot be the ones dropped. The fitment cycle gates the
+`dev-daily` head before it opens a promotion, and the `fitment` head before it
+opens a release candidate. Both gates read the check runs on that commit
+before any pull request exists. Required status checks match by name on the
+head commit, whatever event produced them.
+
+### Decision
+
+1. Each workflow that runs on `push` to `fitment` and `main` ignores pull
+   requests into those branches (`pull_request.branches-ignore: [main,
+   fitment]`). Its push run on the same commit is the evidence that the
+   rulesets and the fitment gates read.
+2. `rea-engines`, which ran only on pull requests, now runs a full build on
+   `push` to `fitment` and `main`. On pull requests into `dev-daily` it runs as
+   before, when engine sources, the manifest or the workflow change.
+3. Pull requests into `dev-daily` are unchanged. They test a topic head, which
+   no push run covers.
+4. Skipped duplicate jobs are not used. A skipped check with the same name
+   counts as passing and could hide a failed push run. The pull request run
+   is not started at all.
+
+### Consequences
+
+- Each promotion and release commit is tested once per workflow, which halves
+  runner time and the check list on those pull requests.
+- A pull request into `main` or `fitment` from any other branch gets no CI.
+  The rulesets then keep it blocked, which is the intended fail-closed
+  result: under ADR-0013 such pull requests are not part of the flow.
+- Code scanning results for these commits are uploaded under the branch ref
+  (`refs/heads/fitment`, `refs/heads/main`), not under a pull request merge
+  ref.
+- `archive-audit` runs only on pull requests and is unchanged.

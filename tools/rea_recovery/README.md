@@ -93,6 +93,9 @@ its own governed scope. `rea_upstream.py` records and checks it:
 python3 tools/rea_recovery/rea_upstream.py record ../rea-upstream   # after copying a clean upstream tree into rea/
 python3 tools/rea_recovery/rea_upstream.py record ../rea-upstream \
     --vendored third_party/wakaru=../wakaru                         # also record a vendored submodule
+python3 tools/rea_recovery/rea_upstream.py engine ../pwndbg \
+    --path third_party/pwndbg/pwndbg --release 2026.09.15 \
+    --pin-source third_party/pwndbg/README.md --exclude docs/assets --copy  # an engine that is not a submodule
 python3 tools/rea_recovery/rea_upstream.py check                    # rea/ against rea/UPSTREAM.json
 ```
 
@@ -104,6 +107,19 @@ python3 tools/rea_recovery/rea_upstream.py check                    # rea/ again
   own digest. Git LFS files and symbolic links in them are not copied; the record
   lists them. `rea/third_party/.gitattributes` (EVO-owned) keeps their bytes
   exact.
+- Engines REA integrates without a submodule (a caller-supplied tool or a
+  package whose release REA pins in its own source) are vendored under
+  `rea/third_party/<engine>/<project>` (owner decision 2026-12-03) and recorded
+  with `engine` under `vendored_engines`. `--pin-source` names the REA file that
+  pins the release; it must contain the checkout's full commit (and `--release`,
+  if given). An engine's own git submodule is recorded the same way with
+  `--pin-source gitlink:<parent path>`, checked against the gitlink the parent's
+  entry lists under `submodules`. `--exclude GLOB` leaves out large binary assets;
+  the entry lists the patterns, file count and bytes, and how to get them.
+  Symbolic links are not copied; the entry keeps their targets so a build can
+  recreate them in a scratch copy. `--copy` copies the files into place first,
+  and never deletes; remove stale files yourself when refreshing. `record` keeps
+  `vendored_engines` as they are.
 - `check` passes when `rea/` matches the record, or when it differs and
   `rea/LOCAL-CHANGES.md` records at least one local change. An unrecorded edit
   fails.
