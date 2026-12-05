@@ -17,6 +17,9 @@ name: SecLists security
 
 on:
   pull_request:
+    # Promotion and release PRs (into fitment and main) skip: the push run on
+    # the same commit feeds the gates (EVO ADR-0049 Amendment 2).
+    branches-ignore: [main, fitment]
     paths:
       - 'rea/bridge/ghidra/ReaGhidraBridge.java'
       - 'rea/scripts/fixtures/page-cdp-proxy.mjs'
@@ -51,10 +54,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: rea/.nvmrc
       - name: Fetch the pinned SecLists corpus
@@ -67,10 +70,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: rea/.nvmrc
           cache: npm
@@ -88,10 +91,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: rea/.nvmrc
       - name: Fetch the pinned SecLists corpus

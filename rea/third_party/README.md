@@ -58,3 +58,39 @@ extractors or download/install firmware engines during analysis.
 On updates: inspect actual pinned CLI and report producers, preserve licenses,
 update gitlinks/release records, run report regressions and the real firmware
 lane. See [firmware setup and coverage](../docs/firmware-analysis.md).
+
+## Engines EVO vendors
+
+EVO only (owner decision 2026-12-03, recorded in `../LOCAL-CHANGES.md`).
+REA integrates these engines without a git submodule: each is a caller-supplied
+tool or a package whose release REA pins in its own source. EVO vendors each
+engine's upstream source, at the commit that pin names, under
+`third_party/<engine>/<project>`, so it can be built, tested and scanned like
+the submodules above. REA's adapters, packages and verification lanes do not
+use these copies. Each has its own entry under `vendored_engines` in
+`../UPSTREAM.json`, with its tree digest, the files left out (large binary
+assets, and symbolic links with their targets) and how to get them.
+
+| Engine | Source | Release | Pinned commit | License | Vendored at | Pin named in |
+| --- | --- | --- | --- | --- | --- | --- |
+| pwndbg | <https://github.com/pwndbg/pwndbg> | 2026.09.15 | `55596aa676a2756efb8d67034f31675170eabe48` | MIT, upstream `LICENSE.md` | `pwndbg/pwndbg` | `pwndbg/README.md`, `.github/workflows/real-recorded-crash.yml` |
+| pwntools | <https://github.com/Gallopsled/pwntools> | 4.15.0 | `3ad86ec5adab1abf9781ca7552a6f5d7cff7a33c` | MIT, with GPL and BSD-2-Clause parts under `pwnlib/constants` and `pwnlib/data`; upstream `LICENSE-pwntools.txt` and the `LICENSE.txt` files there | `pwntools/pwntools` | `pwntools/README.md`, `.github/workflows/real-binary-layout.yml` |
+| WABT | <https://github.com/WebAssembly/wabt> | 1.0.42 | `ff0ef7e0009402740c805a9744c09b05be063e48` | Apache-2.0, upstream `LICENSE` | `wabt/wabt` | `wabt/README.md`, `../src/wasm/WabtRelease.ts` |
+| EVMole | <https://github.com/cdump/evmole> | 0.9.3 | `0409707c2efef11a9043f9b4505cad5719054a7e` | MIT, upstream `LICENSE` | `evmole/evmole` | `evmole/README.md`, `../package.json` (`evmole` 0.9.3) |
+| web-network-captures: mitmproxy | <https://github.com/mitmproxy/mitmproxy> | v12.2.3 | `6c09d56e4c29a92f5ad01b03199977584b8ea14f` | MIT, upstream `LICENSE` (`mitmproxy/contrib`: click BSD-3-Clause, imghdr PSF-2.0, Kaitai Struct formats MIT or CC0, wbxml MIT) | `web-network-captures/mitmproxy` | `web-network-captures/README.md`, `.github/workflows/real-web-network-captures.yml` |
+
+WABT's own git submodules are vendored inside it at WABT's gitlinks, each
+recorded on its own (`--pin-source gitlink:third_party/wabt/wabt`):
+`third_party/gtest` (BSD-3-Clause), `picosha2` (MIT), `ply` (BSD-3-Clause, in
+its `README.md`), `simde` (MIT, `COPYING`; the `simde/` headers only, without
+its test suite and Docker files), `testsuite` (Apache-2.0), `uvwasi` (MIT) and
+`wasm-c-api` (Apache-2.0).
+
+`web-network-captures` has a single native engine, mitmproxy, which is
+vendored. Its npm upstreams (har-schema, jsonc-parser, lossless-json, AJV,
+ajv-formats) are exact packages in REA's own `package-lock.json` and are
+audited there, so they are not vendored again.
+
+The lockfiles in these copies are audited like the submodules'. Where one
+resolved packages with high or critical advisories, EVO upgraded them to the
+smallest patched releases; each change is a row in `../LOCAL-CHANGES.md`.
