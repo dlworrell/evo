@@ -1,6 +1,12 @@
+<!--
+SPDX-FileCopyrightText: 2026 Donovan Worrell and Just a Geek LLC
+SPDX-License-Identifier: Apache-2.0
+Catalyst-File-ID: urn:uuid:6dcb2c9a-19ba-47d0-9e28-da967a22b6b5
+-->
+
 # Standalone CLI development guide
 
-Status: Draft implementation for [#93](https://github.com/dlworrell/evo/issues/93).
+Status: Adopted implementation for [#93](https://github.com/dlworrell/evo/issues/93).
 The canonical installed executable is `evo`. This slice implements production
 `analyze` and a derived `report`; `evolve` and `replay` return exit 3 as
 unavailable. Their help remains available. Package version is 0.43.0 development;
@@ -206,7 +212,7 @@ per command, 2 GiB address space, 128 descendants, 1 GiB workspace storage and
 4 MiB captured command output. A manifest can request lower limits. Owned
 stage cleanup is bounded to depth 128 and one million entries.
 
-| Exit | Meaning in this draft |
+| Exit | Meaning in this guide |
 |---:|---|
 | 0 | Complete output committed, or requested help/version emitted |
 | 1 | Internal, publication, stdout or cleanup failure |

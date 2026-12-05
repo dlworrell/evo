@@ -23,6 +23,27 @@ static void check(bool condition, const char *message)
     }
 }
 
+static void report(const char *label, evo_project_sandbox_status_t status,
+                   const evo_project_sandbox_result_t *result)
+{
+    /* Printed only on failure, so an intermittent CI failure shows its cause. */
+    (void)fprintf(
+        stderr,
+        "  %s: status=%d completed=%d exit=%d signaled=%d signal=%d timed_out=%d "
+        "exhausted=%d resource=%d elapsed_ns=%llu\n  stderr: %s\n",
+        label,
+        (int)status,
+        (int)result->completed,
+        result->exit_code,
+        (int)result->signaled,
+        result->signal_number,
+        (int)result->timed_out,
+        (int)result->resource_exhausted,
+        (int)result->exhausted_resource,
+        (unsigned long long)result->elapsed_ns,
+        result->stderr_text != NULL ? result->stderr_text : "(none)");
+}
+
 static evo_project_sandbox_limits_t limits(void)
 {
     return (evo_project_sandbox_limits_t){
@@ -77,6 +98,7 @@ int main(void)
     const char *storage_arguments[] = {
         "/usr/bin/dd", "if=/dev/zero", "of=large.bin", "bs=4096", "count=1024"};
     evo_project_sandbox_result_t result = {0};
+    evo_project_sandbox_status_t status;
     evo_project_sandbox_limits_t command_limits;
     int written;
 
@@ -90,15 +112,17 @@ int main(void)
     }
 
     command_limits = limits();
-    check(
-        run_command(
-            workspace,
-            sizeof(literal_arguments) / sizeof(literal_arguments[0]),
-            literal_arguments,
-            command_limits,
-            &result) == EVO_PROJECT_SANDBOX_SUCCESS,
-        "literal argv execution status");
+    status = run_command(
+        workspace,
+        sizeof(literal_arguments) / sizeof(literal_arguments[0]),
+        literal_arguments,
+        command_limits,
+        &result);
+    check(status == EVO_PROJECT_SANDBOX_SUCCESS, "literal argv execution status");
     check(result.completed && result.exit_code == 0, "literal argv execution");
+    if (status != EVO_PROJECT_SANDBOX_SUCCESS || !result.completed || result.exit_code != 0) {
+        report("literal argv", status, &result);
+    }
     check(
         result.stdout_text != NULL &&
             strcmp(result.stdout_text, "literal;$(touch /tmp/should-not-run)") == 0,

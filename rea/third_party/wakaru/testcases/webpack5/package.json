@@ -1,0 +1,25 @@
+{
+  "name": "testcase-webpack5",
+  "type": "module",
+  "version": "0.0.1",
+  "private": true,
+  "packageManager": "pnpm@8.15.2",
+  "author": "Pionxzh",
+  "license": "MIT",
+  "scripts": {
+    "build": "webpack",
+    "lint": "eslint src --max-warnings=0",
+    "lint:fix": "eslint src --fix --max-warnings=0"
+  },
+  "devDependencies": {
+    "webpack": "^5.88.2",
+    "webpack-cli": "^5.1.4"
+  },
+  "pnpm": {
+    "overrides": {
+      "browserslist": "4.28.7",
+      "cross-spawn": "7.1.2",
+      "terser-webpack-plugin": "5.3.17"
+    }
+  }
+}

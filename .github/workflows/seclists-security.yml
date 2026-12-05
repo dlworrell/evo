@@ -1,0 +1,103 @@
+name: SecLists security
+
+# Report-only hostile-input checks driven by the pinned SecLists corpus
+# (AES-SEC-003, AEMS-ADR-003; tools/ci_security/seclists.json). They exercise
+# the input boundaries of code fixed for CodeQL findings in rea/ (EVO #236):
+# the Ghidra bridge's bounded regex search, the page CDP proxy's forwarding
+# target, and the Qwen verifier's Evidence read command.
+#
+# SecLists is never vendored: tools/ci_security/seclists.py downloads only the
+# listed files at the pinned commit and refuses a digest mismatch. A missing
+# corpus is indeterminate, never a pass. tools/ci_security/seclists_run.sh
+# reports pass, violation or indeterminate in the job summary and exits 0
+# while SECLISTS_MODE is report-only, so a network outage or a finding never
+# blocks a merge (Catylist ADR-0007 §2.5, ADR-0009). These jobs are separate
+# from the required REA tests. Hosted runners, read-only token, no secrets,
+# never pull_request_target.
+
+on:
+  pull_request:
+    # Promotion and release PRs (into fitment and main) skip: the push run on
+    # the same commit feeds the gates (EVO ADR-0049 Amendment 2).
+    branches-ignore: [main, fitment]
+    paths:
+      - 'rea/bridge/ghidra/ReaGhidraBridge.java'
+      - 'rea/scripts/fixtures/page-cdp-proxy.mjs'
+      - 'rea/scripts/verify/clients/evidence-read-command.mjs'
+      - 'tools/ci_security/seclists*'
+      - 'tools/ci_security/seclists_rea/**'
+      - '.github/workflows/seclists-security.yml'
+  push:
+    branches: [main, dev-daily, fitment]
+    paths:
+      - 'rea/bridge/ghidra/ReaGhidraBridge.java'
+      - 'rea/scripts/fixtures/page-cdp-proxy.mjs'
+      - 'rea/scripts/verify/clients/evidence-read-command.mjs'
+      - 'tools/ci_security/seclists*'
+      - 'tools/ci_security/seclists_rea/**'
+      - '.github/workflows/seclists-security.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seclists-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SECLISTS_MODE: report-only
+
+jobs:
+  regex:
+    name: seclists_rea_regex_time_limit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: rea/.nvmrc
+      - name: Fetch the pinned SecLists corpus
+        run: tools/ci_security/seclists_run.sh corpus python3 tools/ci_security/seclists.py fetch
+      - name: Ghidra bridge regex search time limit
+        run: tools/ci_security/seclists_run.sh "rea regex time limit" node tools/ci_security/seclists_rea/regex_time_limit.mjs
+
+  cdp-proxy:
+    name: seclists_rea_cdp_proxy_target
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: rea/.nvmrc
+          cache: npm
+          cache-dependency-path: rea/package-lock.json
+      - name: npm ci (rea; the proxy needs ws)
+        working-directory: rea
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Fetch the pinned SecLists corpus
+        run: tools/ci_security/seclists_run.sh corpus python3 tools/ci_security/seclists.py fetch
+      - name: Page CDP proxy forwarding target
+        run: tools/ci_security/seclists_run.sh "rea CDP proxy target" node tools/ci_security/seclists_rea/cdp_proxy_target.mjs
+
+  qwen-command:
+    name: seclists_rea_qwen_evidence_command
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: rea/.nvmrc
+      - name: Fetch the pinned SecLists corpus
+        run: tools/ci_security/seclists_run.sh corpus python3 tools/ci_security/seclists.py fetch
+      - name: Qwen verifier Evidence read command
+        run: tools/ci_security/seclists_run.sh "rea Qwen Evidence command" node tools/ci_security/seclists_rea/qwen_evidence_command.mjs

@@ -1,9 +1,17 @@
 name: Sanitizers
 
+# rea/-only changes skip this workflow: the rea/ scope has its own checks (ADR-0049).
 on:
   pull_request:
+    # Promotion and release PRs (into fitment and main) skip: the push run on
+    # the same commit feeds the gates (EVO ADR-0049 Amendment 2).
+    branches-ignore: [main, fitment]
+    paths-ignore:
+      - 'rea/**'
   push:
     branches: [main, dev-daily, fitment]
+    paths-ignore:
+      - 'rea/**'
   workflow_dispatch:
 
 permissions:
