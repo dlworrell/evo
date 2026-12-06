@@ -307,7 +307,11 @@ static bool evo_sandbox_read_children(pid_t process, size_t limit, size_t *count
     }
     stream = fopen(path, "r");
     if (stream == NULL) {
-        return errno == ENOENT;
+        /* A process that has exited has no descendants to count: ENOENT once it
+         * is reaped, ESRCH while it is exiting. Treating ESRCH as a read failure
+         * reported a short command as exceeding the process limit. Any other
+         * error still fails closed. */
+        return errno == ENOENT || errno == ESRCH;
     }
     while (fscanf(stream, "%ld", &child) == 1) {
         if (child <= 0) {

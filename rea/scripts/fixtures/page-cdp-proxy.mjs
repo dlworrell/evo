@@ -1,0 +1,194 @@
+import { createServer } from "node:http";
+
+import WebSocket, { WebSocketServer } from "ws";
+
+/**
+ * Expose Chrome discovery through a page-scoped-only CDP endpoint.
+ *
+ * The proxy deliberately reports a `/devtools/page/<id>` socket from
+ * `/json/version`, so the verifier cannot silently fall back to the browser
+ * socket. WebSocket bytes are forwarded without interpreting CDP messages.
+ * Only the loopback DevTools endpoint the verifier started is accepted as the
+ * upstream, and only its discovery routes and page sockets are forwarded.
+ */
+export async function startPageCdpProxy(devToolsEndpoint) {
+  const upstreamEndpoint = loopbackDevToolsOrigin(devToolsEndpoint);
+  const clients = new Set();
+  const upstreams = new Set();
+  const server = createServer(async (request, response) => {
+    try {
+      const path = discoveryPath(request.url);
+      if (path === undefined) {
+        response.writeHead(404).end();
+        return;
+      }
+      const value = await upstreamJson(upstreamEndpoint, path);
+      const pageScoped =
+        path === "/json/version"
+          ? await pageScopedVersion(upstreamEndpoint, value)
+          : value;
+      const rewritten = rewriteWebSocketEndpoints(pageScoped, server);
+      const body = JSON.stringify(rewritten);
+      response.writeHead(200, {
+        "Content-Type": "application/json",
+        "Content-Length": Buffer.byteLength(body),
+      });
+      response.end(body);
+    } catch (error) {
+      response.writeHead(502).end(String(error));
+    }
+  });
+  const webSockets = new WebSocketServer({ noServer: true });
+  server.on("upgrade", (request, socket, head) => {
+    const pageId = /^\/devtools\/page\/([A-Za-z0-9_-]+)$/u.exec(
+      request.url ?? "",
+    )?.[1];
+    if (pageId === undefined) {
+      socket.destroy();
+      return;
+    }
+    webSockets.handleUpgrade(request, socket, head, (client) => {
+      const upstream = new WebSocket(
+        `ws://${upstreamEndpoint.host}/devtools/page/${pageId}`,
+      );
+      upstreams.add(upstream);
+      const pending = [];
+      clients.add(client);
+      const closeClient = () => {
+        clients.delete(client);
+        if (client.readyState < WebSocket.CLOSING) client.close();
+        if (upstream.readyState < WebSocket.CLOSING) upstream.close();
+      };
+      const finishUpstream = () => {
+        upstreams.delete(upstream);
+        closeClient();
+      };
+      client.on("message", (data, binary) => {
+        if (upstream.readyState === WebSocket.OPEN)
+          upstream.send(data, { binary });
+        else pending.push({ data, binary });
+      });
+      upstream.on("message", (data, binary) => {
+        if (client.readyState === WebSocket.OPEN) client.send(data, { binary });
+      });
+      upstream.on("open", () => {
+        for (const { data, binary } of pending) upstream.send(data, { binary });
+        pending.length = 0;
+        webSockets.emit("connection", client, request);
+      });
+      client.on("close", closeClient);
+      client.on("error", closeClient);
+      upstream.on("close", finishUpstream);
+      upstream.on("error", closeClient);
+    });
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  if (address === null || typeof address === "string")
+    throw new Error("Page CDP proxy did not bind a TCP port");
+  const endpoint = `http://127.0.0.1:${String(address.port)}`;
+  return {
+    endpoint,
+    disconnectClients() {
+      for (const client of clients) client.terminate();
+      for (const upstream of upstreams) upstream.terminate();
+    },
+    async close() {
+      const activeClients = [...clients];
+      const activeUpstreams = [...upstreams];
+      await Promise.all([
+        terminateSockets(activeClients),
+        terminateSockets(activeUpstreams),
+      ]);
+      await new Promise((resolve, reject) =>
+        webSockets.close((error) =>
+          error === undefined ? resolve() : reject(error),
+        ),
+      );
+      await new Promise((resolve, reject) =>
+        server.close((error) =>
+          error === undefined ? resolve() : reject(error),
+        ),
+      );
+    },
+  };
+}
+
+async function terminateSockets(sockets) {
+  const closing = [...sockets]
+    .filter((socket) => socket.readyState !== WebSocket.CLOSED)
+    .map(
+      (socket) =>
+        new Promise((resolve) => {
+          socket.once("close", resolve);
+          socket.terminate();
+        }),
+    );
+  await Promise.all(closing);
+}
+
+async function pageScopedVersion(upstreamEndpoint, version) {
+  const targets = await upstreamJson(upstreamEndpoint, "/json/list");
+  const page = targets.find(
+    (target) =>
+      target.type === "page" && typeof target.webSocketDebuggerUrl === "string",
+  );
+  if (page === undefined) throw new Error("Chrome exposed no page CDP socket");
+  return { ...version, webSocketDebuggerUrl: page.webSocketDebuggerUrl };
+}
+
+function rewriteWebSocketEndpoints(value, server) {
+  const address = server.address();
+  if (address === null || typeof address === "string")
+    throw new Error("Page CDP proxy has no TCP address");
+  const rewrite = (entry) => {
+    if (typeof entry.webSocketDebuggerUrl !== "string") return entry;
+    const url = new URL(entry.webSocketDebuggerUrl);
+    url.hostname = "127.0.0.1";
+    url.port = String(address.port);
+    return { ...entry, webSocketDebuggerUrl: url.href };
+  };
+  return Array.isArray(value) ? value.map(rewrite) : rewrite(value);
+}
+
+/**
+ * Accept only the loopback DevTools origin the verifier started, so the proxy
+ * can never be pointed at another host. The endpoint must be spelled exactly
+ * http://127.0.0.1:<port> (an optional final slash aside): it is matched as
+ * text, not parsed, so spellings a URL parser would normalize (127.1,
+ * 0x7f000001, 2130706433, a trailing dot, embedded tabs, "?" or "#") and
+ * unparseable values are all refused with the same error.
+ */
+function loopbackDevToolsOrigin(endpoint) {
+  const port =
+    typeof endpoint === "string"
+      ? /^http:\/\/127\.0\.0\.1:([1-9][0-9]{0,4})\/?$/u.exec(endpoint)?.[1]
+      : undefined;
+  if (port === undefined || Number(port) > 65_535)
+    throw new Error(
+      "Page CDP proxy upstream must be http://127.0.0.1:<port> (the verifier's Chrome)",
+    );
+  return { host: `127.0.0.1:${port}` };
+}
+
+/** The proxied discovery routes; any other request path is not forwarded. */
+function discoveryPath(requestUrl) {
+  switch (requestUrl) {
+    case "/json/version":
+      return "/json/version";
+    case "/json/list":
+      return "/json/list";
+    default:
+      return undefined;
+  }
+}
+
+async function upstreamJson(upstreamEndpoint, path) {
+  const response = await fetch(`http://${upstreamEndpoint.host}${path}`);
+  if (!response.ok)
+    throw new Error(`Upstream CDP ${path} returned ${response.status}`);
+  return await response.json();
+}

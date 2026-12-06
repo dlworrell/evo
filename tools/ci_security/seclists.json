@@ -1,0 +1,165 @@
+{
+  "purpose": "Pinned SecLists corpus for EVO's report-only hostile-input checks (AES-SEC-003, AEMS-ADR-003). Never vendored: tools/ci_security/seclists.py downloads only these files at this commit and refuses any digest mismatch. Changing the commit or a list is a dependency change.",
+  "source": {
+    "repository": "danielmiessler/SecLists",
+    "commit": "c4a05c45d5d2120bad53a2e9decdb860b0b516d3",
+    "committed": "2026-12-02T11:14:31Z",
+    "license": "MIT",
+    "raw_base": "https://raw.githubusercontent.com/danielmiessler/SecLists"
+  },
+  "lists": [
+    {
+      "use": "metacharacters",
+      "path": "Fuzzing/Metacharacters.fuzzdb.txt",
+      "sha256": "ee2241c0f31f3de75bf23c3233190c71f88b03c7129085dc49c8ae3e0b06c401",
+      "checks": [
+        "rea-regex-time-limit",
+        "rea-qwen-evidence-command",
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "naughty-strings",
+      "path": "Fuzzing/big-list-of-naughty-strings.txt",
+      "sha256": "9bc3cee68d957ce65fef9d6803ab9c9c0c61c08248cfb45a25feb288c4658bb5",
+      "checks": [
+        "rea-regex-time-limit",
+        "rea-cdp-proxy-target",
+        "rea-qwen-evidence-command",
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "overflow-strings",
+      "path": "Fuzzing/FuzzingStrings-SkullSecurity.org.txt",
+      "sha256": "26ad3fba350d119af682de238181f7349a52244bf76ace9c8aee8e569da9c2cf",
+      "checks": [
+        "rea-regex-time-limit"
+      ]
+    },
+    {
+      "use": "special-chars",
+      "path": "Fuzzing/special-chars.txt",
+      "sha256": "35d0cac8294508c83d31bcdbd263464c78064ea719be4e5a54ce96f4f24d327c",
+      "checks": [
+        "rea-regex-time-limit"
+      ]
+    },
+    {
+      "use": "unicode",
+      "path": "Fuzzing/Unicode.txt",
+      "sha256": "b952dfffaf73d5deefa5ea5dd722fa08bc31d0ef3744454a520229040d8c82b1",
+      "checks": [
+        "rea-regex-time-limit"
+      ]
+    },
+    {
+      "use": "format-strings",
+      "path": "Fuzzing/FormatString-Jhaddix.txt",
+      "sha256": "c8586e9dd6552afcd859fe8d59c92bb5dcef027b4a17a4d412073ac0db9c13bb",
+      "checks": [
+        "rea-regex-time-limit",
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "url-schemes",
+      "path": "Fuzzing/curl-protocols.txt",
+      "sha256": "a0230d4e64b45a1175e0af3f973b6fc5182c4c88e0c0fc20843675d5a07e6383",
+      "checks": [
+        "rea-cdp-proxy-target",
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "uri-hex",
+      "path": "Fuzzing/URI-hex.txt",
+      "sha256": "4921a0d422a662ecf12c201de03aedc163a1202e6e0e66a551592f8c903ffd2b",
+      "checks": [
+        "rea-cdp-proxy-target"
+      ]
+    },
+    {
+      "use": "double-uri-hex",
+      "path": "Fuzzing/doble-uri-hex.txt",
+      "sha256": "4bc19d8cd337fc1b586d4a8cfe563cb5bd3fcc1d63ee08de8eed8776eafb4538",
+      "checks": [
+        "rea-cdp-proxy-target"
+      ]
+    },
+    {
+      "use": "special-chars-urlencoded",
+      "path": "Fuzzing/special-chars + urlencoded.txt",
+      "sha256": "c2562c4966c955781f06e09d47113aa0891566bd2411359f26fb6ba00785da9f",
+      "checks": [
+        "rea-cdp-proxy-target"
+      ]
+    },
+    {
+      "use": "reverse-proxy-paths",
+      "path": "Discovery/Web-Content/reverse-proxy-inconsistencies.txt",
+      "sha256": "1649cd23b8f8adee49fddd0708232985eb5362b622a6853cca5f85c2ff976ff4",
+      "checks": [
+        "rea-cdp-proxy-target"
+      ]
+    },
+    {
+      "use": "lfi",
+      "path": "Fuzzing/LFI/LFI-Jhaddix.txt",
+      "sha256": "2fe4a8e45cb25ced4cd21344744c7821acdf050ce07bf3299d7ef3529cacf1a3",
+      "checks": [
+        "rea-cdp-proxy-target",
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "router-ips",
+      "path": "Discovery/Infrastructure/common-router-ips.txt",
+      "sha256": "cd188a14812ee5eecc151a3b44a6b29326b64c13b3fdc684da6aaa29b9cdebb0",
+      "checks": [
+        "rea-cdp-proxy-target"
+      ]
+    },
+    {
+      "use": "command-injection",
+      "path": "Fuzzing/command-injection-commix.txt",
+      "sha256": "e8a3d8e9251ecea011d58994856fb7aae8c9ef9c074d97b3868afbe1240769af",
+      "checks": [
+        "rea-qwen-evidence-command",
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "xss-polyglots",
+      "path": "Fuzzing/XSS/Polyglots/XSS-Polyglots.txt",
+      "sha256": "6c834cacfcbf17699d91d383a3af500116237d17df83b4c3498caaec5832eafb",
+      "checks": [
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "xss",
+      "path": "Fuzzing/XSS/robot-friendly/XSS-Jhaddix.txt",
+      "sha256": "1b7ec661af015daa7d8d67d3c9032099275e346b503ec8686f8b7df4dca3ca69",
+      "checks": [
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "xxe",
+      "path": "Fuzzing/XXE-Fuzzing.txt",
+      "sha256": "0542e81dea83030b07a10d54583ee73dc089b7981642743a8d65f3c1cd871796",
+      "checks": [
+        "rea-engines"
+      ]
+    },
+    {
+      "use": "numeric-edge",
+      "path": "Fuzzing/numeric-fields-only.txt",
+      "sha256": "08c162fc477db7897a26d3506e211c1b7b6560cb956d485c3275282030e91b82",
+      "checks": [
+        "rea-engines"
+      ]
+    }
+  ]
+}

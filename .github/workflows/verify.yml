@@ -4,6 +4,9 @@ on:
   workflow_call:
   workflow_dispatch:
   pull_request:
+    # Promotion and release PRs (into fitment and main) skip: the push run on
+    # the same commit feeds the gates (EVO ADR-0049 Amendment 2).
+    branches-ignore: [main, fitment]
   push:
     branches: [main, dev-daily, fitment]
 
@@ -11,7 +14,28 @@ permissions:
   contents: read
 
 jobs:
+  # Required checks cannot use paths-ignore (a check that never reports blocks
+  # merging), so a changes job decides: a rea/-only change skips EVO's native
+  # checks, which then report as skipped (ADR-0049).
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      evo_native: ${{ steps.detect.outputs.evo_native }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: python3 tools/ci_security/changed_languages.py --event "$EVENT" --base "$BASE" --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
   verify:
+    needs: changes
+    if: needs.changes.outputs.evo_native == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
