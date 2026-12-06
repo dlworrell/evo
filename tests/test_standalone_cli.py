@@ -289,7 +289,17 @@ class InstalledContract:
                         break
                     time.sleep(0.025)
                 else:
-                    raise AssertionError("sandboxed configure did not become active")
+                    # Say why: evo exited early (with its status and output) or the wait timed out.
+                    if process.poll() is not None:
+                        stdout, stderr = process.communicate(timeout=10)
+                        raise AssertionError(
+                            f"sandboxed configure did not become active: evo exited {process.returncode} "
+                            f"before {interrupt.name}\nstdout: {stdout[-2000:]}\nstderr: {stderr[-4000:]}")
+                    process.kill()
+                    stdout, stderr = process.communicate(timeout=10)
+                    raise AssertionError(
+                        f"sandboxed configure did not become active within 20 s before {interrupt.name}"
+                        f"\nstderr: {stderr[-4000:]}")
                 active = descendants(process.pid)
                 assert active, "no active sandbox descendant observed before interruption"
                 process.send_signal(interrupt)
