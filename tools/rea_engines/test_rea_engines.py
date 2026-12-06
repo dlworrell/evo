@@ -405,6 +405,18 @@ class BatchOutcomesTests(unittest.TestCase):
         self.assertEqual((ran, problem), (1, ""))
         self.assertEqual([(f["kind"], f["inputs"]) for f in findings], [("hang", ["c"])])
 
+    def test_failure_after_the_last_input_finished_blames_no_input(self):
+        # fitment #250: a teardown failure or a budget expiring between inputs
+        # must not report a cleanly handled input as a hang or crash.
+        for kwargs in ({"returncode": None, "timed_out": True}, {"returncode": 1}):
+            with self.subTest(**kwargs):
+                ran, problem, findings = self.outcomes(_run(_events(
+                    {"event": "start", "input": "a"}, {"event": "done", "input": "a"},
+                    {"event": "start", "input": "b"}, {"event": "done", "input": "b"}), **kwargs))
+                self.assertEqual((ran, findings), (2, []))
+                self.assertIn("after its last input finished", problem)
+                self.assertFalse(self.crashes.exists())
+
     def test_harness_failing_before_any_input_is_reported(self):
         ran, problem, findings = self.outcomes(_run("ImportError: no module\n", returncode=1))
         self.assertEqual((ran, findings), (0, []))
