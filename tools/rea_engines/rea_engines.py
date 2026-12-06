@@ -10,13 +10,17 @@ Commands:
 
     validate                     check the manifest; print problems (exit 0 unless it cannot be read)
     plan                         print GitHub Actions outputs: whether to run, and the matrices
-    setup ENGINE                 toolchains and system packages the manifest pins for ENGINE
+    setup ENGINE [--no-system]   toolchains and system packages the manifest pins for ENGINE;
+                                 --no-system skips system_setup (system packages)
     check ENGINE CHECK           run one check and write its result JSON
                                  (CHECK: build, test, audit, hostile, fuzz:<target>)
     codeql-config ENGINE LANG    print the CodeQL configuration for one analysis
     codeql-build ENGINE LANG     run the manual build command for one CodeQL analysis
     codeql-report ENGINE LANG    turn CodeQL SARIF into a result JSON
     expected                     print every (engine, check) the manifest expects
+    issues --report R --out DIR [--run-url URL]
+                                 write one Markdown issue body per engine with findings
+                                 (the first line is the title)
     aggregate                    combine result JSONs into report.json, report.md and the exit status
 
 Every result is ``pass``, ``finding`` or ``indeterminate`` (Catylist ADR-0007
