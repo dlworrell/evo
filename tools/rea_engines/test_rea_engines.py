@@ -59,6 +59,19 @@ class PlanTests(unittest.TestCase):
         for ref in ("main", "fitment"):
             self.assertEqual(re_.plan(self.manifest, "pull_request", ref, "a", "b")["run"], "true")
 
+    def test_push_to_fitment_and_main_runs_every_engine(self):
+        # The workflow sends no base ref, base or head on push (fitment #260):
+        # the plan must not fall through to the dev-daily path filter.
+        full = re_.plan(self.manifest, "pull_request", "fitment", "a", "b")
+        with mock.patch.object(re_, "changed_files", side_effect=AssertionError("no path filter on push")):
+            for ref in ("fitment", "main"):
+                with self.subTest(ref=ref):
+                    planned = re_.plan(self.manifest, "push", "", "", "")
+                    self.assertEqual(planned["run"], "true")
+                    for key in ("engines", "codeql", "fuzz"):
+                        if key in full:
+                            self.assertEqual(planned[key], full[key])
+
     def test_dev_daily_runs_only_for_relevant_paths(self):
         with mock.patch.object(re_, "changed_files", return_value=["src/core.c", "docs/x.md"]):
             self.assertEqual(re_.plan(self.manifest, "pull_request", "dev-daily", "a", "b")["run"], "false")
