@@ -72,6 +72,8 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 | 3e06a9a          | third_party/web-network-captures/mitmproxy/web/package.json, package-lock.json                                      | cross-spawn, vite 7.3.7, lodash 4.18.1 and others by override (critical; npm audit)            | Not offered yet |
 | c0c223f          | third_party/pwndbg/pwndbg/pyproject.toml, uv.lock                                                                   | certifi, GitPython 3.2.1, cryptography 50.0.0, uv 0.13.4 and others (critical; OSV)            | Not offered yet |
 | e3b3e42          | third_party/evmole/evmole/javascript/package.json, package-lock.json                                                | npm wasm-pack installer dropped: its tar 7.5.22 has high advisories, fixed only in tar 8       | Not offered yet |
+| 09dc7d1          | third_party/evmole/evmole/javascript/examples/webpack/package.json, package-lock.json                               | lodash 4.18.1 by override, replacing the withdrawn 4.18.0 (fitment #262)                       | Not offered yet |
+| 09dc7d1          | third_party/web-network-captures/mitmproxy/web/package.json, package-lock.json                                      | lodash 4.18.1 by override, replacing the withdrawn 4.18.0 (fitment #262)                       | Not offered yet |
 
 ## Vendored layout
 
