@@ -355,7 +355,7 @@
     "@babel/types": "8.0.4",
     "@bufbuild/protobuf": "2.16.0",
     "@clack/prompts": "1.7.0",
-    "@electron/asar": "4.2.0",
+    "@electron/asar": "4.3.4",
     "@jridgewell/trace-mapping": "0.3.31",
     "@lydell/node-pty": "1.1.0",
     "@modelcontextprotocol/client": "2.3.1",
@@ -422,7 +422,7 @@
     "oxfmt": "0.72.0",
     "oxlint": "1.87.0",
     "oxlint-tsgolint": "7.0.2005",
-    "release-please": "17.3.0",
+    "release-please": "17.12.0",
     "rolldown": "1.2.12",
     "tsrs": "0.18.0-ts7.1.0-dev.20260929",
     "tsx": "4.23.15",
@@ -431,7 +431,7 @@
     "typescript-termux": "npm:typescript@5.9.3",
     "typescript6": "npm:typescript@6.0.3",
     "vitepress": "1.6.4",
-    "vitest": "5.0.3"
+    "vitest": "5.1.2"
   },
   "optionalDependencies": {
     "frida": "17.23.2"
