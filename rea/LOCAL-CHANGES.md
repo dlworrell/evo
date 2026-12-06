@@ -74,6 +74,7 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 | e3b3e42          | third_party/evmole/evmole/javascript/package.json, package-lock.json                                                | npm wasm-pack installer dropped: its tar 7.5.22 has high advisories, fixed only in tar 8       | Not offered yet |
 | 09dc7d1          | third_party/evmole/evmole/javascript/examples/webpack/package.json, package-lock.json                               | lodash 4.18.1 by override, replacing the withdrawn 4.18.0 (fitment #262)                       | Not offered yet |
 | 09dc7d1          | third_party/web-network-captures/mitmproxy/web/package.json, package-lock.json                                      | lodash 4.18.1 by override, replacing the withdrawn 4.18.0 (fitment #262)                       | Not offered yet |
+| 1d7178f          | tests/evaluation/evidenceReadCommand.test.ts                                                                        | Required test for the Evidence read command with hostile names (fitment #248)                  | Not offered yet |
 
 ## Vendored layout
 
