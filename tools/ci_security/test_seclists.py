@@ -4,7 +4,8 @@ S1 the checked-in manifest pins a full commit, the allowed raw base, and lowerca
 S2 fetch writes only verified files and refuses a digest mismatch without writing it (indeterminate);
 S3 a download failure is indeterminate, never a pass;
 S4 verify reports a missing file as indeterminate and a tampered file as a violation;
-S5 the manifest refuses branch names, other hosts and paths that escape the cache.
+S5 the manifest refuses branch names, other hosts and paths that escape the cache;
+S6 fetch reuses verified cached files and refuses an oversized download.
 
 Offline: downloads are faked.
 """
@@ -19,6 +20,7 @@ import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import seclists  # noqa: E402
@@ -103,6 +105,51 @@ class FetchTests(unittest.TestCase):
                 status = seclists.main(["verify", "--dest", str(directory / "missing")])
             self.assertEqual(status, seclists.INDETERMINATE)
             self.assertIn("indeterminate", stderr.getvalue())
+
+    def test_s4_main_verify_exits_violation_for_a_tampered_file(self) -> None:
+        # The exit status is the contract seclists_run.sh depends on (fitment #249).
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            manifest = seclists.load_manifest(_manifest(directory, {"a": b"one\n", "b": b"two\n"}))
+            dest = directory / "corpus"
+            seclists.fetch(manifest, dest, lambda url: b"one\n" if url.endswith("a.txt") else b"two\n")
+            (dest / "Fuzzing/b.txt").write_bytes(b"tampered\n")
+            stderr, stdout = io.StringIO(), io.StringIO()
+            with mock.patch.object(seclists, "load_manifest", return_value=manifest), \
+                    contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(stdout):
+                status = seclists.main(["verify", "--dest", str(dest)])
+            self.assertEqual(status, seclists.VIOLATION)
+            self.assertIn("violation: Fuzzing/b.txt", stderr.getvalue())
+            (dest / "Fuzzing/b.txt").write_bytes(b"two\n")
+            with mock.patch.object(seclists, "load_manifest", return_value=manifest), \
+                    contextlib.redirect_stdout(stdout):
+                self.assertEqual(seclists.main(["verify", "--dest", str(dest)]), seclists.PASS)
+
+    def test_s6_fetch_reuses_verified_cached_files(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            directory = Path(raw)
+            manifest = seclists.load_manifest(_manifest(directory, {"a": b"one\n"}))
+            dest = directory / "corpus"
+            seclists.fetch(manifest, dest, lambda _url: b"one\n")
+
+            def no_network(url: str) -> bytes:
+                raise AssertionError(f"downloaded {url} again")
+
+            self.assertEqual(seclists.fetch(manifest, dest, no_network), ["Fuzzing/a.txt"])
+            self.assertEqual((dest / "Fuzzing/a.txt").read_bytes(), b"one\n")
+
+    def test_s6_download_refuses_a_file_over_the_size_cap(self) -> None:
+        class Reply(io.BytesIO):
+            def __enter__(self):
+                return self
+
+        with mock.patch.object(seclists, "MAX_FILE_BYTES", 8), \
+                mock.patch.object(seclists.urllib.request, "urlopen", return_value=Reply(b"x" * 9)):
+            with self.assertRaisesRegex(seclists.CorpusError, "exceeds 8 bytes"):
+                seclists._download(seclists.ALLOWED_RAW_BASE + "/x")
+        with mock.patch.object(seclists, "MAX_FILE_BYTES", 8), \
+                mock.patch.object(seclists.urllib.request, "urlopen", return_value=Reply(b"x" * 8)):
+            self.assertEqual(seclists._download(seclists.ALLOWED_RAW_BASE + "/x"), b"x" * 8)
 
 
 if __name__ == "__main__":

@@ -121,7 +121,10 @@ Findings become issues only when someone asks: run the workflow manually with
 `mutation_policy: create-issues`. This is the opt-in policy Project Zero uses
 (`project-zero.yml`). Then the `issues` job opens one issue per engine that has
 findings, or comments on an open issue with the same title. No other job has
-`issues: write`. Scheduled and pull-request runs only report.
+`issues: write`. Scheduled and pull-request runs only report. The job builds
+the issue bodies with `rea_engines.py issues --report <report.json> --out
+<dir> [--run-url <url>]`: one Markdown file per engine with findings, whose
+first line is the issue title.
 
 ## Known skips and known failures
 
@@ -226,7 +229,7 @@ python3 tools/rea_engines/rea_engines.py validate
 python3 -m unittest discover -s tools/rea_engines -p 'test_*.py'
 python3 tools/ci_security/seclists.py fetch
 export REA_ENGINES_WORK=/tmp/rea-engines REA_ENGINES_RESULTS_ROOT=/tmp/rea-engines-results
-python3 tools/rea_engines/rea_engines.py setup <engine>
+python3 tools/rea_engines/rea_engines.py setup <engine>   # --no-system: skip system packages
 for check in build test audit hostile; do
   python3 tools/rea_engines/rea_engines.py check <engine> "$check"
 done

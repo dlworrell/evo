@@ -10,13 +10,17 @@ Commands:
 
     validate                     check the manifest; print problems (exit 0 unless it cannot be read)
     plan                         print GitHub Actions outputs: whether to run, and the matrices
-    setup ENGINE                 toolchains and system packages the manifest pins for ENGINE
+    setup ENGINE [--no-system]   toolchains and system packages the manifest pins for ENGINE;
+                                 --no-system skips system_setup (system packages)
     check ENGINE CHECK           run one check and write its result JSON
                                  (CHECK: build, test, audit, hostile, fuzz:<target>)
     codeql-config ENGINE LANG    print the CodeQL configuration for one analysis
     codeql-build ENGINE LANG     run the manual build command for one CodeQL analysis
     codeql-report ENGINE LANG    turn CodeQL SARIF into a result JSON
     expected                     print every (engine, check) the manifest expects
+    issues --report R --out DIR [--run-url URL]
+                                 write one Markdown issue body per engine with findings
+                                 (the first line is the title)
     aggregate                    combine result JSONs into report.json, report.md and the exit status
 
 Every result is ``pass``, ``finding`` or ``indeterminate`` (Catylist ADR-0007
@@ -1006,6 +1010,7 @@ def batch_outcomes(run: Run, limit: int, findings: dict, crash_dir: Path, batch:
     """Read the JSON lines an in-process harness prints, one per input."""
     ran = 0
     last_started = None
+    last_finished = True  # whether the most recent `start` got its `done`
     for line in run.output.splitlines():
         if not line.startswith("{"):
             continue
@@ -1015,11 +1020,14 @@ def batch_outcomes(run: Run, limit: int, findings: dict, crash_dir: Path, batch:
             continue
         if event.get("event") == "start":
             last_started = event.get("input")
+            last_finished = False
             continue
         if event.get("event") != "done":
             continue
         ran += 1
         name = str(event.get("input"))
+        if last_started is not None and name == str(last_started):
+            last_finished = True
         kind = event.get("finding")
         if not kind and int(event.get("rss_growth_kib", 0)) > limit * 1024:
             kind = "unbounded memory"
@@ -1027,13 +1035,19 @@ def batch_outcomes(run: Run, limit: int, findings: dict, crash_dir: Path, batch:
             data = (batch / name).read_bytes() if (batch / name).is_file() else b""
             record_finding(findings, kind, str(event.get("detail", "")), name, data, crash_dir, None)
     if run.timed_out or run.returncode != 0:
-        if last_started and ran >= 0:
+        if last_started and not last_finished:
+            # A `start` with no matching `done`: the input the harness was on.
             name = str(last_started)
             data = (batch / name).read_bytes() if (batch / name).is_file() else b""
             kind = "hang" if run.timed_out else classify(run.returncode, False, run.output, 0, limit) or \
                 f"harness exit {run.returncode}"
             record_finding(findings, kind, run.output, name, data, crash_dir, run)
             return ran, ""
+        if ran:
+            # Every started input finished; the harness failed in teardown or
+            # the budget ran out between inputs. No input is to blame.
+            how = "timed out" if run.timed_out else f"exited {run.returncode}"
+            return ran, f"harness {how} after its last input finished: {tail(run.output, 600)}"
         return ran, f"harness failed before any input (exit {run.returncode}): {tail(run.output, 600)}"
     return ran, ""
 

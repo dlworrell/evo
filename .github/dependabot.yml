@@ -1,0 +1,59 @@
+# Dependabot configuration (security updates only).
+#
+# rea/third_party/** holds pinned upstream sources that evo builds from forks;
+# they are updated by re-ingesting upstream, recorded in rea/LOCAL-CHANGES.md,
+# not by Dependabot. Dependabot's updater crashed on those directories and its
+# failed runs on main's head blocked release-publish.yml, so they are excluded.
+# open-pull-requests-limit: 0 turns off version updates; security updates for
+# the rest of the repository continue as before.
+
+version: 2
+updates:
+  # npm, including pnpm lockfiles
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    exclude-paths:
+      - "rea/third_party/**"
+  # pip: requirements.txt and pyproject.toml
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    exclude-paths:
+      - "rea/third_party/**"
+  # uv
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    exclude-paths:
+      - "rea/third_party/**"
+  # Cargo
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    exclude-paths:
+      - "rea/third_party/**"
+  # Go modules
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    exclude-paths:
+      - "rea/third_party/**"
+  # Gradle
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    exclude-paths:
+      - "rea/third_party/**"
