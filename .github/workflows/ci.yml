@@ -90,5 +90,5 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
-      - name: Test release readiness aggregation
-        run: python3 -m unittest tests/test_release_readiness.py
+      - name: Test release readiness aggregation and the release guard
+        run: python3 -m unittest tests/test_release_readiness.py tests/test_release_guard.py

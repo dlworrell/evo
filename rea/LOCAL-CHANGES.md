@@ -32,7 +32,7 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 | a722ff6          | package.json, package-lock.json                                                                                     | cross-spawn 7.0.6 to 7.1.2 for GHSA-ghv9-86vm-4v8m (critical; dependency review on EVO #228)   | Not offered yet |
 | 7caadfe          | package.json, package-lock.json                                                                                     | isomorphic-git 1.38.7 to 1.38.8 for GHSA-pvh8-4vwp-j58p (high; dependency review on EVO #228)  | Not offered yet |
 | 229f5d9          | package.json, package-lock.json                                                                                     | ws 8.21.0 to 8.23.0 for GHSA-37g9-w4hg-h9qr (high; npm audit of the same lockfile)             | Not offered yet |
-| 046070c          | scripts/verify-tools/skills/package.json, scripts/verify-tools/skills/package-lock.json                             | tar 7.5.22 to 8.0.2 by override for node-tar advisories (high; dependency review on EVO #228)  | Not offered yet |
+| 046070c          | scripts/verify-tools/skills/package.json, scripts/verify-tools/skills/package-lock.json                             | tar 7.5.22 to 8.0.2 by override: 21 node-tar GHSAs, past skills' ^7.5.20 (see note below)      | Not offered yet |
 | ad52bca          | third_party/wakaru/crates/core/tests/bundles/metro-gen/package.json, package-lock.json                              | browserslist 4.28.7, image-size 2.0.3, ws 7.5.14 by override (high; npm audit)                 | Not offered yet |
 | d984c6c          | third_party/wakaru/crates/core/tests/bundles/rollup-gen/package.json, package-lock.json                             | @rollup/plugin-terser 1.0.0 for serialize-javascript GHSA-5c6j-r48x-rmvq (high; npm audit)     | Not offered yet |
 | 4a777f3          | third_party/wakaru/crates/core/tests/bundles/vite-gen/package.json, package-lock.json                               | vite 6.4.6, postcss, nanoid, source-map-js by override (high; npm audit)                       | Not offered yet |
@@ -69,9 +69,34 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 | ffbce55          | third_party/evmole/evmole/javascript/examples/parcel/package.json, package-lock.json                                | base-x, browserslist, js-yaml, picomatch by override (high; npm audit)                         | Not offered yet |
 | ef77d5b          | third_party/evmole/evmole/javascript/examples/parcel_packageExports/package.json, package-lock.json                 | base-x, browserslist, js-yaml, picomatch by override (high; npm audit)                         | Not offered yet |
 | 21e816e          | third_party/web-network-captures/mitmproxy/pyproject.toml, uv.lock, mitmproxy/net/tls.py                            | brotli, certifi, uv, cryptography 50.0.0 and others; v12.3.1 TLS probe fix (critical; OSV)     | Not offered yet |
-| 3e06a9a          | third_party/web-network-captures/mitmproxy/web/package.json, package-lock.json                                      | cross-spawn, vite 7.3.7, lodash 4.18.0 and others by override (critical; npm audit)            | Not offered yet |
+| 3e06a9a          | third_party/web-network-captures/mitmproxy/web/package.json, package-lock.json                                      | cross-spawn, vite 7.3.7, lodash 4.18.1 and others by override (critical; npm audit)            | Not offered yet |
 | c0c223f          | third_party/pwndbg/pwndbg/pyproject.toml, uv.lock                                                                   | certifi, GitPython 3.2.1, cryptography 50.0.0, uv 0.13.4 and others (critical; OSV)            | Not offered yet |
 | e3b3e42          | third_party/evmole/evmole/javascript/package.json, package-lock.json                                                | npm wasm-pack installer dropped: its tar 7.5.22 has high advisories, fixed only in tar 8       | Not offered yet |
+| 09dc7d1          | third_party/evmole/evmole/javascript/examples/webpack/package.json, package-lock.json                               | lodash 4.18.1 by override, replacing the withdrawn 4.18.0 (fitment #262)                       | Not offered yet |
+| 09dc7d1          | third_party/web-network-captures/mitmproxy/web/package.json, package-lock.json                                      | lodash 4.18.1 by override, replacing the withdrawn 4.18.0 (fitment #262)                       | Not offered yet |
+| 1d7178f          | tests/evaluation/evidenceReadCommand.test.ts                                                                        | Required test for the Evidence read command with hostile names (fitment #248)                  | Not offered yet |
+
+### Notes on local fixes
+
+- **Skills CLI tar override (046070c; fitment #239, #240).** The lockfile-pinned
+  Skills CLI that `verify:package` runs (`scripts/verify-tools/skills`)
+  overrides tar to 8.0.2. skills 1.7.2 declares `tar: ^7.5.20`, so this forces
+  a major version outside the range skills requests. Every tar 7 release is
+  affected by high advisories fixed only in tar 8 (8.0.2 for the last one):
+  GHSA-25mm-r35j-6hgm, GHSA-mhqm-9wj8-w7r4, GHSA-jmj2-9c5q-vw73,
+  GHSA-hqgx-p3r3-2cfg, GHSA-gvrf-jx37-rjv5, GHSA-6wwr-g865-f46r,
+  GHSA-4pf9-5fpx-xmr6, GHSA-3wwj-8j6r-q339, GHSA-98v3-7xjr-fg83,
+  GHSA-wpwg-r92p-fjjh, GHSA-rgjp-p5j7-w36x, GHSA-qv2w-fc3h-pm27,
+  GHSA-p96f-8xj2-g85p (moderate), GHSA-mpg7-vg3p-wc3m, GHSA-ffhw-4r4q-5cwv,
+  GHSA-7c32-79xj-j3jp, GHSA-72fp-85cc-g945, GHSA-ph3c-p786-j4rp,
+  GHSA-xm6h-2993-3ch9, GHSA-9hmx-4f52-v64x and GHSA-9239-v992-p74f.
+  `npm audit` reports none for tar 8.0.2. tar 8 requires Node >=22; skills
+  1.7.2 already requires Node >=22.20.0, and CI uses 24.22.1 (`.nvmrc`), so the
+  floor does not change. tar 8.0.2 drops tar 7's dependencies (minipass,
+  minizlib, chownr, @isaacs/fs-minipass, yallist). The repository skill check
+  (`scripts/verify-repository-skill.mjs`) ran against this lockfile under Node
+  22.23.5 and 24.22.1 on 2026-12-06 and installed the 8 skill files unchanged.
+  Remove the override once skills depends on tar 8.0.2 or later.
 
 ## Vendored layout
 

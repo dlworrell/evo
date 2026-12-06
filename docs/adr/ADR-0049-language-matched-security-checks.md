@@ -110,8 +110,7 @@ Before this ADR:
 
 ## Amendment 1 (2026-12-04): REA third-party engine checks
 
-Status: Proposed. It is accepted when the owner merges the pull request that
-adds it.
+Status: Accepted (2026-12-04): the owner merged #242, which adds it.
 
 ### Context
 
@@ -174,8 +173,7 @@ and bug check against them. The decisions above do not cover them well:
 
 ## Amendment 2 (2026-12-04): one run per commit on promotions and releases
 
-Status: Proposed. It is accepted when the owner merges the pull request that
-adds it.
+Status: Accepted (2026-12-04): the owner merged #254, which adds it.
 
 ### Context
 
