@@ -7,14 +7,17 @@
     "build": "parcel build"
   },
   "devDependencies": {
-    "parcel": "^2.13"
+    "parcel": "^2.16.4"
   },
   "dependencies": {
     "evmole": "file:../../evmole.latest.tgz"
   },
   "overrides": {
+    "@lezer/common": "1.2.3",
+    "@lezer/lr": "1.4.2",
     "base-x": "3.0.11",
     "browserslist": "4.28.7",
+    "domutils": "4.1.0",
     "js-yaml": "4.3.2",
     "picomatch": "2.3.2"
   }
