@@ -1,7 +1,7 @@
 # CodeQL triage: `rea/` scope
 
 Status: first triage, 2026-11-07; updated for EVO #228, 2026-12-03, and for
-the 7.2.0 re-ingest, EVO #283, 2026-12-26
+the 7.2.0 re-ingest, EVO #283, and the review of every open alert, 2026-12-26
 Scope: `rea/` (EVO ADR-0046 Amendment 1), under EVO ADR-0049 and Catylist ADR-0009
 Source: CodeQL 2.27.2 `security-extended`. The scans were the PR analysis of
 EVO #188 and a whole-tree run (EVO Actions run 42345658923, SARIF retained as
@@ -123,9 +123,42 @@ dismiss.
 | `tests/boundary/filesystem/aubeBinShimRegistration.test.ts:133` (two results)                                                                                         | js/shell-command-injection-from-environment, js/indirect-command-line-injection | Test code. It runs `/bin/sh` on a shim that the test wrote in its own temp folder. Dismiss as used in tests.                                                                                                                                                                                                                                 |
 | `src/artifacts/HexRecordArtifactReader.test.ts:225`, `src/application/ntfs/NtfsJournalPaging.test.ts:87`, `src/application/McpClientRegistration.formats.test.ts:283` | js/file-system-race                                                             | Tests that change or re-read their own temp files on purpose. Dismiss as used in tests.                                                                                                                                                                                                                                                      |
 
+## Every open alert (2026-12-26)
+
+The owner asked for a solution for each alert, or a waiver with a plan. The
+scan of `fitment` (EVO Actions run 52012388873) reported 319 results, all but
+five of them under `rea/`. EVO's
+`docs/engineering/code-scanning-dispositions.toml` is now the one list of
+dispositions, with a GitHub reason and comment for each, and
+`docs/engineering/CODE-SCANNING-WAIVERS.md` holds the waivers. Where an older
+section of this file gives another reason for the same alert, that list wins.
+
+Fixed in `rea/`, five results:
+
+- `third_party/evmole/evmole/javascript/src/evmole_cli.mjs`
+  (js/file-system-race): the size check and the read use one file handle.
+- `third_party/pwndbg/pwndbg/pwndbg/aglib/file.py`
+  (py/insecure-temporary-file): the file is created with `mkstemp`, and removed
+  after a failed download.
+- `third_party/pwntools/pwntools/pwnlib/tubes/ssh.py`
+  (py/insecure-temporary-file): `upload_dir` creates its archive with
+  `NamedTemporaryFile`, and removes it.
+- `third_party/pwntools/pwntools/pwnlib/gdb.py` (py/overly-permissive-file,
+  two results): the debug programs are no longer writable by every user.
+
+Two more defects were found and fixed on the way. pwntools `download_dir`
+unpacked an archive from the remote host without checking its paths, so a
+hostile host could write outside the target folder (py/tarslip). CodeQL still
+reports the checked fallback for Pythons without `tarfile` filters.
+`JadxSession.kt` created two temporary folders with predictable names.
+
+The three synchronous reads in REA's own code (`AubeBinShim.ts`,
+`InstalledReaPackage.ts` and `ClientRegistrationIdentity.ts`) are waived for
+now as CSW-004. The plan is a synchronous bounded read in REA's descriptor
+owner, offered to upstream REA.
+
 ## Open items
 
-- **Dismissals in code scanning.** This session cannot dismiss alerts (the
-  API is not available to it). The dispositions above are the record. In the
-  Security tab the owner can dismiss them as "false positive", "used in
-  tests" or "won't fix".
+- **Dismissals in code scanning.** The owner dismisses the listed alerts by
+  running EVO's "Code scanning dispositions" workflow with `apply` on. Without
+  it, the workflow only prints its plan.
