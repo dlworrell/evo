@@ -1109,20 +1109,37 @@ become replay authority. The FNV label is diagnostic only. No raw source byte,
 clock, process identity, address, entropy input, callback, or hidden repair is
 part of recipe construction.
 
+## Champion Confirmation
+
+`evolve` measures each distinct recipe once during search. The best one is then
+rebuilt and measured again in `n = 10` baseline/candidate pairs. With `w` wins,
+the one-sided sign test gives
+
+`P(at least w wins | no effect) = sum(C(n, k) for k in w..n) / 2^n`
+
+A tie or incomplete run is not a win. The finalist needs `P <= 1/60`, so `w >= 9`
+(`11/1024`). At most three finalists are tried, which bounds the chance of one
+false champion per run by `3/60 = 1/20`. `replay` tests one known candidate and
+uses `1/20`, which also needs `w >= 9` because `P(8 wins) = 56/1024`. The integers
+are exact and recorded in `evidence.json`. ADR-0050 has the reasons.
+
 ## AST-Aware Transformation Application
 
-Version 0.37.0 implements catalogue version 1 with three exact operations:
+Version 0.37.0 implements catalogue version 1 with the first three operations;
+version 2 adds the fourth:
 
 1. `assignment-to-compound` maps a plain nonvolatile same-declaration
    `x = x op operand` AST to canonical `x op= operand` spelling for selected
    arithmetic/bitwise operators;
 2. `double-negation-condition` removes the two leading `!` tokens from a
    scalar `if`, `while`, `do-while`, or `for` controlling expression while
-   preserving the operand bytes; and
+   preserving the operand bytes;
 3. `unsigned-multiply-to-shift` maps unsigned multiplication by a verified
    decimal power-of-two constant to the parenthesized `(primary << N)` form
    when the shift is nonzero, within the declared maximum, below the result
-   width, and type-preserving according to provider evidence.
+   width, and type-preserving according to provider evidence; and
+4. `constant-table-to-static` puts `static` in front of an automatic `const`
+   array with constant elements whose address never leaves its function.
 
 Application combines normalized provider facts with immutable-source
 authority. EVO independently resolves the recipe's one-based line/column range

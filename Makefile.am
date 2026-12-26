@@ -161,6 +161,7 @@ libevo_project_foundation_la_SOURCES = \
 	src/project_transformation.c \
 	src/project_candidate_runtime.c \
 	src/project_candidate_model.c \
+	src/project_candidate_patch.c \
 	src/project_candidate.c \
 	src/project_assurance_model.c \
 	src/project_assurance_runtime.c \
@@ -180,7 +181,11 @@ libevo_project_foundation_la_SOURCES = \
 	src/product_cli.c \
 	src/product_paths.c \
 	src/product_execution.c \
-	src/product_report.c
+	src/product_report.c \
+	src/product_bundle.c \
+	src/product_evaluation.c \
+	src/product_evidence.c \
+	src/product_evolution.c
 libevo_project_foundation_la_CPPFLAGS = $(AM_CPPFLAGS) \
 	-DEVO_PRODUCT_VERSION=\"$(EVO_PRODUCT_VERSION)\"
 libevo_project_foundation_la_LIBADD = libcatalyst_evo.la -lm
@@ -190,7 +195,12 @@ evo_SOURCES = src/product_main.c
 evo_LDADD = libevo_project_foundation.la
 evo_LDFLAGS = -static-libtool-libs
 
-noinst_HEADERS += src/internal/product_cli.h
+noinst_HEADERS += \
+	src/internal/product_bundle.h \
+	src/internal/product_cli.h \
+	src/internal/product_evaluation.h \
+	src/internal/product_evidence.h \
+	src/internal/product_session.h
 
 check_PROGRAMS = \
 	tests/evo_smoke_test \
@@ -575,16 +585,22 @@ EXTRA_DIST = \
 	docs/engineering/reports/EVO-HRA-013-candidate-performance-fitness-audit.md \
 	docs/adr/ADR-0045-product-command-contract.md \
 	docs/adr/ADR-0047-standalone-cli-development-boundary.md \
+	docs/adr/ADR-0050-installed-evolution-and-evidence-bundle.md \
 	docs/guides/standalone-cli.md \
 	docs/specs/EVO-002A-product-command-provider-addendum.md \
 	docs/specs/EVO-003-product-command-contract.md \
 	docs/engineering/reports/EVO-HRA-016-product-command-audit.md \
+	docs/schemas/evo-evaluation-journal-v1.schema.json \
+	docs/schemas/evo-evidence-bundle-v1.schema.json \
+	docs/schemas/evo-evolution-summary-v1.schema.json \
+	docs/schemas/evo-replay-evidence-v1.schema.json \
 	docs/schemas/evo-command-analyze-v1.schema.json \
 	docs/schemas/evo-command-evolve-v1.schema.json \
 	docs/schemas/evo-command-replay-v1.schema.json \
 	docs/schemas/evo-command-report-v1.schema.json \
 	tests/test_product_command_schemas.py \
 	tests/test_standalone_cli.py \
+	tests/test_standalone_evolution.py \
 	tests/project_candidate.cmake \
 	tests/validate_project_ingestion.py \
 	tests/validate_project_analysis.py \
@@ -593,6 +609,22 @@ EXTRA_DIST = \
 	tests/validate_project_candidate.py \
 	tests/validate_project_assurance.py \
 	tests/validate_project_measurement.py \
+	tests/fixtures/oracle-c.manifest.json \
+	tests/fixtures/oracle-c/CMakeLists.txt \
+	tests/fixtures/oracle-c/compile_commands.json \
+	tests/fixtures/oracle-c/digest.c \
+	tests/fixtures/oracle-c/digest.h \
+	tests/fixtures/oracle-c/main.c \
+	tests/fixtures/representative-c.manifest.json \
+	tests/fixtures/representative-c/CMakeLists.txt \
+	tests/fixtures/representative-c/README.md \
+	tests/fixtures/representative-c/UNLICENSE \
+	tests/fixtures/representative-c/compile_commands.json \
+	tests/fixtures/representative-c/helper.h \
+	tests/fixtures/representative-c/model.h \
+	tests/fixtures/representative-c/parts.h \
+	tests/fixtures/representative-c/wire_lookup.c \
+	tests/fixtures/representative-c/wire_pins.c \
 	tests/fixtures/project-analysis/golden-v1.json \
 	tests/fixtures/project-recipe/golden-v1.json \
 	tests/fixtures/project-transformation/catalogue-golden-v1.json \

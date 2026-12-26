@@ -296,7 +296,7 @@ make check
 ```
 
 `CMakePresets.json`, `configure.ac`, and `Makefile.am` enumerate the same 26
-installed-core sources, 49 private/product sources, and 51
+installed-core sources, 54 private/product sources, and 51
 normative tests. CI also compares staged install
 manifests, public symbols, package metadata, and a downstream consumer built
 against each installed result. See
@@ -305,23 +305,28 @@ against each installed result. See
 ### Standalone executable development
 
 Both build frontends install the canonical `evo` program into the configured
-executable directory. The current draft executes `analyze` with the built-in
-Clang 18/Bubblewrap providers and projects retained evidence with `report`.
-`evolve` and `replay` expose help and fail closed as unavailable. Issue #93
-remains open; the package stays 0.43.0 and the installed reusable core stays
-0.37.0 until the full standalone milestone qualifies.
+executable directory. It analyzes a C project, searches for a faster version of
+its source, and writes a patch with the evidence behind it. Another person can
+replay that evidence on their own machine. The package stays 0.43.0 and the
+installed reusable core stays 0.37.0 until the 1.0 stabilization in issue #56.
 
 ```sh
 evo --help
 evo analyze --manifest /absolute/project-manifest.json \
   --input /absolute/project --output /absolute/owned-results/analysis
-evo report --evidence /absolute/owned-results/analysis \
+evo evolve --manifest /absolute/project-manifest.json \
+  --input /absolute/project --evidence /absolute/owned-results/analysis \
+  --output /absolute/owned-results/bundle
+evo replay --manifest /absolute/project-manifest.json \
+  --input /absolute/project --evidence /absolute/owned-results/bundle \
+  --output /absolute/owned-results/replay
+evo report --evidence /absolute/owned-results/bundle \
   --output /absolute/owned-results/report
 ```
 
 Outputs must be new directories under an existing owner-controlled parent.
 See [the installation, runtime and failure contract](docs/guides/standalone-cli.md)
-for a complete example, declared dependencies and draft blockers.
+for complete examples, declared dependencies and known limits.
 
 These profiles currently build and validate the C17 core. The source-optimizer
 roadmap separately requires isolated target-project analysis and compilation,
@@ -333,7 +338,7 @@ declared Clang/LLVM and GNU profiles.
 **Current implementation boundary:** EVO 0.43.0 packages the deterministic
 evolutionary-search core plus the private source-optimizer foundations for
 strict C-project ingestion, immutable baselines, normalized Clang/LLVM
-analysis, canonical transformation recipes, three AST-aware C
+analysis, canonical transformation recipes, four AST-aware C
 transformations, isolated candidate materialization, candidate assurance,
 reproducible candidate performance measurement, structured recipe search, and
 bounded external-process source orchestration.
@@ -345,12 +350,11 @@ with exact ordered operator events. Fixed seeds replay the same search and exact
 stable winner. External candidate batches may complete asynchronously, but EVO
 commits only stable candidate order, retains complete worker assignment/cleanup
 traces, and resumes only after exact product dependency identity validation.
-The foundation headers/library remain private. The development installed `evo`
-binary now executes `analyze` using the landed production providers (#114), and
-derives `report` from retained evidence. EVO-003 retains the four-operation
-contract; `evolve`/`replay` execution and the rest of #93 remain incomplete.
-Artifact publication (#68), end-to-end proof (#69), and final stabilization
-(#56) remain dependency-ordered work.
+The foundation headers/library remain private. The installed `evo` binary runs
+`analyze`, `evolve`, `replay` and `report` with the production providers and
+publishes a sealed evidence bundle (#93, #68, #69;
+[ADR-0050](docs/adr/ADR-0050-installed-evolution-and-evidence-bundle.md)). Final
+stabilization (#56) remains.
 
 EVO 0.16.0 composes the complete deterministic generation pipeline into a
 bounded public `evo_run`. Generation zero is constructed, initialized,

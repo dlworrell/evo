@@ -26,6 +26,8 @@ typedef struct evo_project_sandbox_command_context {
 typedef struct evo_project_sandbox_assurance_context {
     const char *toolchain_identity;
     size_t max_diagnostic_bytes;
+    const volatile sig_atomic_t *cancel_requested;
+    evo_project_sandbox_status_t last_status;
     evo_project_sandbox_result_t last_result;
 } evo_project_sandbox_assurance_context_t;
 
@@ -54,6 +56,8 @@ typedef struct evo_project_measurement_command {
 typedef struct evo_project_sandbox_measurement_context {
     size_t workload_count;
     const evo_project_measurement_command_t *workloads;
+    const volatile sig_atomic_t *cancel_requested;
+    evo_project_sandbox_status_t last_status;
 } evo_project_sandbox_measurement_context_t;
 
 /*

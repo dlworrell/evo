@@ -32,15 +32,28 @@ A private or not-yet-installed interface is still inside the repository threat
 model. Moving an existing interface into an installed executable does not make
 its inputs trusted.
 
-The development `evo` executable now exposes production-provider `analyze` and
-a provider-free retained-evidence `report`. Its path, output-ownership,
+The development `evo` executable runs `analyze`, `evolve` and `replay` with the
+production providers, and `report` without any. Its path, output-ownership,
 environment, interruption and atomic-publication boundaries are specified in
-[ADR-0047](docs/adr/ADR-0047-standalone-cli-development-boundary.md) and the
-[standalone CLI guide](docs/guides/standalone-cli.md). The four-operation #93
-milestone is incomplete: `evolve`/`replay` fail closed, no champion is published,
-and no checkpoint or resume loader is exposed. Report envelope/count checks
-are a derived view, not independent authentication or complete nested-evidence
-validation. FNV identities never authorize admission or source mutation.
+[ADR-0047](docs/adr/ADR-0047-standalone-cli-development-boundary.md),
+[ADR-0050](docs/adr/ADR-0050-installed-evolution-and-evidence-bundle.md) and the
+[standalone CLI guide](docs/guides/standalone-cli.md). In particular:
+
+- `evolve` and `replay` build and run the target project and its candidates. Every
+  such command runs through the sandbox provider, without network access, under
+  the manifest's limits. If the sandbox is unavailable the operation fails. There
+  is no unsandboxed retry.
+- The input project is never written. The result is a patch in a new output
+  directory, and applying it is the caller's decision.
+- Evidence bundles and checkpoint files are untrusted input. A bundle's file set
+  and SHA-256 sums must match exactly, and `replay` derives the search, recipe,
+  candidate and patch again from the caller's own manifest and source. A checkpoint
+  is used only with `--resume` and only for the same baseline, analysis, policies
+  and providers.
+- `SHA256SUMS` detects damage. It is not a signature, so a bundle's origin must be
+  established some other way. FNV identities never authorize admission or source
+  mutation.
+- A bundle contains the project's source and should be shared accordingly.
 
 This policy is read together with:
 

@@ -6,7 +6,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#define EVO_CLANG_AST_JSON_MAX_DEPTH 64U
+/* Each AST level nests one object and one array, so 256 admits 128 levels. */
+#define EVO_CLANG_AST_JSON_MAX_DEPTH 256U
 
 typedef struct evo_clang_ast_json {
     const char *text;
@@ -153,6 +154,10 @@ static bool evo_ast_endpoint(
     uint64_t parsed_length;
     size_t nested;
 
+    /* Offsets inside an included file never address the translation unit. */
+    if (evo_ast_member(json, object, "includedFrom", &nested) == 1) {
+        return false;
+    }
     if (evo_ast_u64_member(json, object, "offset", &parsed_offset) &&
         evo_ast_u64_member(json, object, "tokLen", &parsed_length) &&
         parsed_offset <= SIZE_MAX && parsed_length > 0U &&
@@ -818,4 +823,578 @@ finish:
     evo_ast_declref_destroy(&primary_reference);
     evo_ast_json_close(&json);
     return status;
+}
+
+/* AST nodes nest as object -> "inner" array -> object. */
+static bool evo_ast_parent_node(
+    const evo_clang_ast_json_t *json,
+    size_t object,
+    size_t *parent)
+{
+    const size_t container = json->tokens[object].parent;
+
+    if (container >= json->token_count ||
+        json->tokens[container].type != EVO_PROJECT_JSON_ARRAY ||
+        json->tokens[container].parent >= json->token_count ||
+        json->tokens[json->tokens[container].parent].type !=
+            EVO_PROJECT_JSON_OBJECT) {
+        return false;
+    }
+    *parent = json->tokens[container].parent;
+    return true;
+}
+
+static bool evo_ast_only_child(
+    const evo_clang_ast_json_t *json,
+    size_t object,
+    size_t *child)
+{
+    size_t inner;
+
+    if (evo_ast_member(json, object, "inner", &inner) != 1 ||
+        json->tokens[inner].type != EVO_PROJECT_JSON_ARRAY ||
+        json->tokens[inner].child_count != 1U ||
+        inner + 1U >= json->token_count ||
+        json->tokens[inner + 1U].type != EVO_PROJECT_JSON_OBJECT) {
+        return false;
+    }
+    *child = inner + 1U;
+    return true;
+}
+
+static bool evo_ast_child(
+    const evo_clang_ast_json_t *json,
+    size_t object,
+    size_t ordinal,
+    size_t *child)
+{
+    size_t inner;
+    size_t index;
+
+    if (evo_ast_member(json, object, "inner", &inner) != 1 ||
+        json->tokens[inner].type != EVO_PROJECT_JSON_ARRAY ||
+        ordinal >= json->tokens[inner].child_count) {
+        return false;
+    }
+    index = inner + 1U;
+    while (ordinal > 0U && index < json->token_count) {
+        index = evo_project_json_next(json->tokens, json->token_count, index);
+        ordinal -= 1U;
+    }
+    if (index >= json->token_count ||
+        json->tokens[index].type != EVO_PROJECT_JSON_OBJECT) {
+        return false;
+    }
+    *child = index;
+    return true;
+}
+
+static bool evo_ast_string_is(
+    const evo_clang_ast_json_t *json,
+    size_t object,
+    const char *name,
+    const char *expected)
+{
+    char *value = evo_ast_string_member(json, object, name);
+    const bool equal = value != NULL && strcmp(value, expected) == 0;
+
+    evo_project_release(value);
+    return equal;
+}
+
+static bool evo_ast_string_in(
+    const evo_clang_ast_json_t *json,
+    size_t object,
+    const char *name,
+    const char *const *allowed,
+    size_t allowed_count)
+{
+    char *value = evo_ast_string_member(json, object, name);
+    size_t index;
+    bool found = false;
+
+    for (index = 0U; value != NULL && index < allowed_count; index += 1U) {
+        found = found || strcmp(value, allowed[index]) == 0;
+    }
+    evo_project_release(value);
+    return found;
+}
+
+/* Integer constant expressions only: no call, load, address or float. */
+static bool evo_ast_constant_integer_initializer(
+    const evo_clang_ast_json_t *json,
+    size_t initializer)
+{
+    static const char *const kinds[] = {
+        "BinaryOperator",
+        "CStyleCastExpr",
+        "CharacterLiteral",
+        "ConstantExpr",
+        "ImplicitCastExpr",
+        "ImplicitValueInitExpr",
+        "InitListExpr",
+        "IntegerLiteral",
+        "ParenExpr",
+        "UnaryOperator"};
+    static const char *const casts[] = {
+        "IntegralCast", "IntegralToBoolean", "NoOp"};
+    static const char *const operators[] = {
+        "!", "%", "&", "*", "+", "-", "/", "<<", ">>", "^", "|", "~"};
+    size_t index;
+
+    for (index = initializer;
+         index < json->token_count &&
+         json->tokens[index].start < json->tokens[initializer].end;
+         index += 1U) {
+        size_t member;
+
+        if (json->tokens[index].type != EVO_PROJECT_JSON_OBJECT ||
+            evo_ast_member(json, index, "kind", &member) != 1) {
+            continue;
+        }
+        if (evo_ast_string_is(json, index, "kind", "DeclRefExpr")) {
+            size_t referenced;
+
+            if (evo_ast_member(json, index, "referencedDecl", &referenced) != 1 ||
+                !evo_ast_string_is(
+                    json, referenced, "kind", "EnumConstantDecl")) {
+                return false;
+            }
+            continue;
+        }
+        if (evo_ast_string_is(json, index, "kind", "EnumConstantDecl")) {
+            continue;
+        }
+        if (!evo_ast_string_in(
+                json, index, "kind", kinds, sizeof(kinds) / sizeof(kinds[0])) ||
+            (evo_ast_member(json, index, "castKind", &member) == 1 &&
+             !evo_ast_string_in(
+                 json,
+                 index,
+                 "castKind",
+                 casts,
+                 sizeof(casts) / sizeof(casts[0]))) ||
+            (evo_ast_member(json, index, "opcode", &member) == 1 &&
+             !evo_ast_string_in(
+                 json,
+                 index,
+                 "opcode",
+                 operators,
+                 sizeof(operators) / sizeof(operators[0])))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+typedef enum evo_ast_table_use {
+    EVO_AST_TABLE_USE_ESCAPE = 0,
+    EVO_AST_TABLE_USE_READ = 1,
+    EVO_AST_TABLE_USE_UNEVALUATED = 2
+} evo_ast_table_use_t;
+
+/* An object whose address escapes has an observable identity and lifetime. */
+static evo_ast_table_use_t evo_ast_table_use(
+    const evo_clang_ast_json_t *json,
+    size_t reference)
+{
+    size_t node = reference;
+    bool element = false;
+
+    while (evo_ast_parent_node(json, node, &node)) {
+        if (evo_ast_string_is(json, node, "kind", "ParenExpr")) {
+            continue;
+        }
+        if (evo_ast_string_is(json, node, "kind", "UnaryExprOrTypeTraitExpr")) {
+            return evo_ast_string_is(json, node, "name", "sizeof")
+                       ? EVO_AST_TABLE_USE_UNEVALUATED
+                       : EVO_AST_TABLE_USE_ESCAPE;
+        }
+        if (!evo_ast_string_is(json, node, "kind", "ImplicitCastExpr")) {
+            return EVO_AST_TABLE_USE_ESCAPE;
+        }
+        if (evo_ast_string_is(json, node, "castKind", "LValueToRValue")) {
+            return element ? EVO_AST_TABLE_USE_READ : EVO_AST_TABLE_USE_ESCAPE;
+        }
+        if (!evo_ast_string_is(json, node, "castKind", "ArrayToPointerDecay") ||
+            !evo_ast_parent_node(json, node, &node) ||
+            !evo_ast_string_is(json, node, "kind", "ArraySubscriptExpr")) {
+            return EVO_AST_TABLE_USE_ESCAPE;
+        }
+        {
+            char *type = evo_ast_expression_type(json, node);
+            const bool plain = type != NULL && strstr(type, "volatile") == NULL &&
+                               strstr(type, "_Atomic") == NULL;
+
+            evo_project_release(type);
+            if (!plain) {
+                return EVO_AST_TABLE_USE_ESCAPE;
+            }
+        }
+        element = true;
+    }
+    return EVO_AST_TABLE_USE_ESCAPE;
+}
+
+static evo_project_transformation_status_t evo_ast_constant_table(
+    const evo_clang_ast_json_t *json,
+    size_t statement,
+    evo_project_clang_ast_constant_table_t *table)
+{
+    size_t declaration;
+    size_t initializer;
+    evo_project_transformation_byte_range_t initializer_range;
+    size_t location;
+    size_t length;
+    size_t member;
+    size_t index;
+    size_t reads = 0U;
+    bool macro = false;
+    char *type = NULL;
+    char *identity = NULL;
+    evo_project_transformation_status_t status =
+        EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE;
+
+    *table = (evo_project_clang_ast_constant_table_t){0};
+    if (!evo_ast_only_child(json, statement, &declaration) ||
+        !evo_ast_string_is(json, declaration, "kind", "VarDecl") ||
+        !evo_ast_string_is(json, declaration, "init", "c") ||
+        evo_ast_member(json, declaration, "tls", &member) == 1 ||
+        !evo_ast_only_child(json, declaration, &initializer) ||
+        !evo_ast_string_is(json, initializer, "kind", "InitListExpr") ||
+        evo_ast_member(json, declaration, "loc", &location) != 1 ||
+        !evo_ast_endpoint(json, location, &table->name.start, &length, &macro) ||
+        !evo_ast_object_range(json, initializer, &initializer_range, &macro)) {
+        return status;
+    }
+    table->name.end = table->name.start + length;
+    if (evo_ast_member(json, declaration, "storageClass", &member) == 1) {
+        if (!evo_ast_string_is(json, declaration, "storageClass", "static")) {
+            return status;
+        }
+        table->has_static_storage = true;
+    }
+    type = evo_ast_expression_type(json, declaration);
+    identity = evo_ast_string_member(json, declaration, "id");
+    if (type == NULL || identity == NULL || strncmp(type, "const ", 6U) != 0 ||
+        type[strlen(type) - 1U] != ']' || strpbrk(type, "*(") != NULL ||
+        strstr(type, "volatile") != NULL || strstr(type, "_Atomic") != NULL ||
+        !evo_ast_constant_integer_initializer(json, initializer)) {
+        goto finish;
+    }
+    for (index = 0U; index < json->token_count; index += 1U) {
+        size_t referenced;
+
+        if (json->tokens[index].type != EVO_PROJECT_JSON_OBJECT ||
+            evo_ast_member(json, index, "referencedDecl", &referenced) != 1 ||
+            !evo_ast_string_is(json, referenced, "id", identity)) {
+            continue;
+        }
+        switch (evo_ast_table_use(json, index)) {
+        case EVO_AST_TABLE_USE_READ:
+            reads += 1U;
+            break;
+        case EVO_AST_TABLE_USE_UNEVALUATED:
+            break;
+        case EVO_AST_TABLE_USE_ESCAPE:
+        default:
+            table->address_escapes = true;
+            break;
+        }
+    }
+    if (reads > 0U || table->address_escapes) {
+        status = EVO_PROJECT_TRANSFORMATION_SUCCESS;
+    }
+
+finish:
+    evo_project_release(identity);
+    evo_project_release(type);
+    return status;
+}
+
+evo_project_transformation_status_t
+evo_project_clang_ast_authorize_constant_table(
+    const char *json_text,
+    size_t json_size,
+    evo_project_transformation_byte_range_t target,
+    const evo_project_transformation_limits_t *limits,
+    evo_project_clang_ast_constant_table_t *table,
+    evo_project_clang_ast_authority_t *authority)
+{
+    evo_clang_ast_json_t json = {0};
+    evo_project_transformation_status_t status;
+    size_t index;
+
+    if (authority == NULL || table == NULL) {
+        return EVO_PROJECT_TRANSFORMATION_ERROR_AST_MALFORMED;
+    }
+    *authority = (evo_project_clang_ast_authority_t){0};
+    status = evo_ast_json_open(json_text, json_size, limits, &json);
+    if (status != EVO_PROJECT_TRANSFORMATION_SUCCESS) {
+        return status;
+    }
+    /* The target is the declaration up to its name. The initializer stays
+     * outside the edit, so its comments and layout cannot be affected. */
+    status = EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE;
+    for (index = 0U; index < json.token_count; index += 1U) {
+        evo_project_transformation_byte_range_t range;
+        bool macro = false;
+
+        if (json.tokens[index].type != EVO_PROJECT_JSON_OBJECT ||
+            !evo_ast_string_is(&json, index, "kind", "DeclStmt") ||
+            !evo_ast_object_range(&json, index, &range, &macro) ||
+            range.start != target.start) {
+            continue;
+        }
+        evo_ast_target_flags(&json, index, macro, authority);
+        status = evo_ast_constant_table(&json, index, table);
+        if (status == EVO_PROJECT_TRANSFORMATION_SUCCESS &&
+            table->name.end != target.end) {
+            status = EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE;
+        }
+        break;
+    }
+    authority->primary_reference_resolved =
+        status == EVO_PROJECT_TRANSFORMATION_SUCCESS;
+    evo_ast_json_close(&json);
+    return status;
+}
+
+static bool evo_ast_reference_id(
+    const evo_clang_ast_json_t *json,
+    size_t expression,
+    char **identity,
+    char **type)
+{
+    size_t referenced;
+
+    if (evo_ast_string_is(json, expression, "kind", "ImplicitCastExpr") &&
+        (!evo_ast_string_is(json, expression, "castKind", "LValueToRValue") ||
+         !evo_ast_only_child(json, expression, &expression))) {
+        return false;
+    }
+    if (!evo_ast_string_is(json, expression, "kind", "DeclRefExpr") ||
+        evo_ast_member(json, expression, "referencedDecl", &referenced) != 1) {
+        return false;
+    }
+    *identity = evo_ast_string_member(json, referenced, "id");
+    *type = evo_ast_type_member(json, referenced, "type");
+    if (*identity == NULL || *type == NULL) {
+        evo_project_release(*identity);
+        evo_project_release(*type);
+        *identity = NULL;
+        *type = NULL;
+        return false;
+    }
+    return true;
+}
+
+static bool evo_ast_scan_assignment(
+    const evo_clang_ast_json_t *json,
+    size_t node,
+    evo_project_clang_ast_eligibility_t *found)
+{
+    static const evo_project_transformation_operator_t operators[] = {
+        EVO_PROJECT_TRANSFORMATION_OPERATOR_ADD,
+        EVO_PROJECT_TRANSFORMATION_OPERATOR_BITWISE_AND,
+        EVO_PROJECT_TRANSFORMATION_OPERATOR_BITWISE_OR,
+        EVO_PROJECT_TRANSFORMATION_OPERATOR_BITWISE_XOR,
+        EVO_PROJECT_TRANSFORMATION_OPERATOR_MULTIPLY,
+        EVO_PROJECT_TRANSFORMATION_OPERATOR_SUBTRACT};
+    size_t left;
+    size_t right;
+    size_t operand;
+    size_t index;
+    char *left_id = NULL;
+    char *left_type = NULL;
+    char *operand_id = NULL;
+    char *operand_type = NULL;
+    char *root_type = NULL;
+    char *right_type = NULL;
+    bool eligible = false;
+
+    if (!evo_ast_kind_opcode(json, node, "BinaryOperator", "=") ||
+        !evo_ast_child(json, node, 0U, &left) ||
+        !evo_ast_child(json, node, 1U, &right) ||
+        !evo_ast_child(json, right, 0U, &operand) ||
+        !evo_ast_reference_id(json, left, &left_id, &left_type)) {
+        return false;
+    }
+    root_type = evo_ast_expression_type(json, node);
+    right_type = evo_ast_expression_type(json, right);
+    if (root_type != NULL && right_type != NULL &&
+        strcmp(root_type, left_type) == 0 && strcmp(right_type, left_type) == 0 &&
+        evo_ast_reference_id(json, operand, &operand_id, &operand_type)) {
+        for (index = 0U; index < sizeof(operators) / sizeof(operators[0]);
+             index += 1U) {
+            if (strcmp(left_id, operand_id) == 0 &&
+                strcmp(left_type, operand_type) == 0 &&
+                evo_ast_kind_opcode(
+                    json,
+                    right,
+                    "BinaryOperator",
+                    evo_ast_binary_operator_text(operators[index]))) {
+                found->operator_kind = operators[index];
+                eligible = true;
+            }
+        }
+    }
+    evo_project_release(right_type);
+    evo_project_release(root_type);
+    evo_project_release(operand_type);
+    evo_project_release(operand_id);
+    evo_project_release(left_type);
+    evo_project_release(left_id);
+    return eligible;
+}
+
+static bool evo_ast_scan_condition(
+    const evo_clang_ast_json_t *json,
+    size_t node,
+    evo_project_clang_ast_eligibility_t *found,
+    size_t *target)
+{
+    static const struct {
+        const char *kind;
+        size_t ordinal;
+        evo_project_transformation_condition_context_t context;
+    } statements[] = {
+        {"DoStmt", 1U, EVO_PROJECT_TRANSFORMATION_CONDITION_DO_WHILE},
+        {"ForStmt", 2U, EVO_PROJECT_TRANSFORMATION_CONDITION_FOR},
+        {"IfStmt", 0U, EVO_PROJECT_TRANSFORMATION_CONDITION_IF},
+        {"WhileStmt", 0U, EVO_PROJECT_TRANSFORMATION_CONDITION_WHILE}};
+    size_t index;
+
+    for (index = 0U; index < sizeof(statements) / sizeof(statements[0]);
+         index += 1U) {
+        if (evo_ast_string_is(json, node, "kind", statements[index].kind)) {
+            found->condition_context = statements[index].context;
+            return evo_ast_child(
+                       json, node, statements[index].ordinal, target) &&
+                   evo_ast_kind_opcode(json, *target, "UnaryOperator", "!") &&
+                   evo_ast_direct_child_kind_opcode(
+                       json, *target, 0U, "UnaryOperator", "!");
+        }
+    }
+    return false;
+}
+
+static bool evo_ast_scan_shift(
+    const evo_clang_ast_json_t *json,
+    size_t node,
+    evo_project_clang_ast_eligibility_t *found)
+{
+    size_t left;
+    size_t literal;
+    char *id = NULL;
+    char *type = NULL;
+    char *root_type = NULL;
+    char *digits = NULL;
+    uint64_t value = 0U;
+    size_t index;
+    bool eligible = false;
+
+    if (!evo_ast_kind_opcode(json, node, "BinaryOperator", "*") ||
+        !evo_ast_child(json, node, 0U, &left) ||
+        !evo_ast_child(json, node, 1U, &literal) ||
+        !evo_ast_reference_id(json, left, &id, &type)) {
+        return false;
+    }
+    if (evo_ast_string_is(json, literal, "kind", "ImplicitCastExpr")) {
+        eligible = evo_ast_only_child(json, literal, &literal);
+    } else {
+        eligible = true;
+    }
+    root_type = evo_ast_expression_type(json, node);
+    digits = evo_ast_string_member(json, literal, "value");
+    eligible = eligible && root_type != NULL && digits != NULL &&
+               strcmp(root_type, type) == 0 &&
+               evo_ast_string_is(json, literal, "kind", "IntegerLiteral");
+    for (index = 0U; eligible && digits[index] != '\0'; index += 1U) {
+        eligible = digits[index] >= '0' && digits[index] <= '9' &&
+                   value <= (UINT64_MAX - 9U) / 10U;
+        value = value * 10U + (uint64_t)(digits[index] - '0');
+    }
+    eligible = eligible && value > 1U && (value & (value - 1U)) == 0U;
+    while (eligible && value > 1U) {
+        value >>= 1U;
+        found->shift += 1U;
+    }
+    eligible = eligible && found->shift < evo_ast_unsigned_width(root_type);
+    evo_project_release(digits);
+    evo_project_release(root_type);
+    evo_project_release(type);
+    evo_project_release(id);
+    return eligible;
+}
+
+evo_project_transformation_status_t evo_project_clang_ast_scan(
+    const char *json_text,
+    evo_project_json_token_t *tokens,
+    size_t token_count,
+    size_t maximum_string_bytes,
+    evo_project_clang_ast_eligibility_fn visit,
+    void *opaque)
+{
+    const evo_project_transformation_limits_t limits = {
+        .max_string_bytes = maximum_string_bytes};
+    const evo_clang_ast_json_t json = {json_text, &limits, tokens, token_count};
+    size_t function = SIZE_MAX;
+    size_t index;
+
+    if (json_text == NULL || tokens == NULL || visit == NULL) {
+        return EVO_PROJECT_TRANSFORMATION_ERROR_INVALID_ARGUMENT;
+    }
+    for (index = 0U; index < token_count; index += 1U) {
+        evo_project_clang_ast_eligibility_t found = {0};
+        evo_project_clang_ast_constant_table_t table;
+        size_t target = index;
+        size_t member;
+        bool macro = false;
+
+        if (tokens[index].type != EVO_PROJECT_JSON_OBJECT ||
+            evo_ast_member(&json, index, "kind", &member) != 1 ||
+            evo_ast_member(&json, index, "range", &member) != 1) {
+            continue;
+        }
+        if (evo_ast_string_is(&json, index, "kind", "FunctionDecl")) {
+            function = index;
+            continue;
+        }
+        if (function == SIZE_MAX ||
+            tokens[index].start >= tokens[function].end) {
+            continue;
+        }
+        if (evo_ast_scan_assignment(&json, index, &found)) {
+            found.transformation_identity =
+                "catalyst.evo.c.assignment-to-compound";
+        } else if (evo_ast_string_is(&json, index, "kind", "DeclStmt")) {
+            if (evo_ast_constant_table(&json, index, &table) ==
+                    EVO_PROJECT_TRANSFORMATION_SUCCESS &&
+                !table.has_static_storage && !table.address_escapes) {
+                found.transformation_identity =
+                    "catalyst.evo.c.constant-table-to-static";
+            }
+        } else if (evo_ast_scan_condition(&json, index, &found, &target)) {
+            found.transformation_identity =
+                "catalyst.evo.c.double-negation-condition";
+        } else if (evo_ast_scan_shift(&json, index, &found)) {
+            found.transformation_identity =
+                "catalyst.evo.c.unsigned-multiply-to-shift";
+        }
+        if (found.transformation_identity == NULL ||
+            !evo_ast_object_range(&json, target, &found.target, &macro) ||
+            macro || evo_ast_token_contains(&json, target, "\"expansionLoc\"") ||
+            evo_ast_token_contains(&json, target, "volatile")) {
+            continue;
+        }
+        if (evo_ast_string_is(&json, index, "kind", "DeclStmt")) {
+            found.target.end = table.name.end;
+        }
+        found.function_token = function;
+        if (!visit(&found, opaque)) {
+            return EVO_PROJECT_TRANSFORMATION_ERROR_RESOURCE_LIMIT;
+        }
+    }
+    return EVO_PROJECT_TRANSFORMATION_SUCCESS;
 }

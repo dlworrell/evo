@@ -31,7 +31,8 @@ typedef enum fake_mode {
     FAKE_UNSTABLE = 4,
     FAKE_INCOMPLETE = 5,
     FAKE_OUTLIER = 6,
-    FAKE_CONDITION_MISMATCH = 7
+    FAKE_CONDITION_MISMATCH = 7,
+    FAKE_INTERRUPTED_RUN = 8
 } fake_mode_t;
 
 typedef struct fake_context {
@@ -88,6 +89,7 @@ static evo_project_measurement_status_t fake_provider(
             runtime = UINT64_C(800000);
             break;
         case FAKE_OUTLIER:
+        case FAKE_INTERRUPTED_RUN:
             runtime = request->pair_index == 1U ? UINT64_C(5000000)
                                                 : UINT64_C(800000);
             break;
@@ -142,7 +144,8 @@ static evo_project_measurement_workload_policy_t make_policy(fake_mode_t mode)
                                 ? EVO_PROJECT_MEASUREMENT_OUTLIER_ABSOLUTE_MEDIAN
                                 : EVO_PROJECT_MEASUREMENT_OUTLIER_NONE;
     policy.outlier_deviation_ns = UINT64_C(1000000);
-    policy.max_runtime_range_ppm = UINT32_C(100000);
+    policy.max_runtime_range_ppm =
+        mode == FAKE_INTERRUPTED_RUN ? UINT32_MAX : UINT32_C(100000);
     policy.comparison_tolerance_ppm = UINT32_C(20000);
     policy.minimum_improvement_ppm = UINT32_C(50000);
     policy.timeout_ms = UINT64_C(1000);
@@ -357,6 +360,13 @@ int main(void)
               root,
               "outlier",
               FAKE_OUTLIER,
+              EVO_PROJECT_MEASUREMENT_FASTER,
+              true,
+              NULL) == 0);
+    CHECK(run_case(
+              root,
+              "interrupted-run",
+              FAKE_INTERRUPTED_RUN,
               EVO_PROJECT_MEASUREMENT_FASTER,
               true,
               NULL) == 0);

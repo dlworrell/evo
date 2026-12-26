@@ -69,7 +69,7 @@ uninstalled source-optimizer foundation.
    `already-satisfied` no-change record. It never writes the snapshot, creates
    a candidate workspace, applies the edit, invokes a compiler, or runs a
    correctness gate.
-8. All three transforms reject macro-expansion targets, target comments,
+8. All transforms reject macro-expansion targets, target comments,
    preprocessor directives, non-C17 bytes/extensions, ambiguous targets,
    volatile accesses where relevant, and provider-declared alias assumptions.
    These outcomes have stable rejection names.
@@ -133,6 +133,18 @@ left-shift AST returns no change.
 Hexadecimal, octal, digit-separated, floating, macro-produced, extension, or
 source/provider-disagreeing constants are outside version 1 and reject rather
 than being normalized speculatively.
+
+### Constant table to static storage
+
+`catalyst.evo.c.constant-table-to-static`, implementation version 1, was added
+in catalogue version 2 by [ADR-0050](ADR-0050-installed-evolution-and-evidence-bundle.md).
+It takes no parameters. The accepted AST is one automatic, nonvolatile `const`
+array declared alone in its statement, whose initializer has only constant
+elements and whose every use is a subscript that reads an element. The provider
+must establish that the address of the array does not escape. The target runs from
+the start of the declaration to the end of the array's name, and the replacement
+puts `static ` in front of it. A table that is already static returns no change.
+The initializer is outside the target, so comments inside it are unaffected.
 
 ## Formatting and Comment Boundary
 

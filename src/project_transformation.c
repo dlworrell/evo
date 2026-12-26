@@ -766,6 +766,10 @@ const char *evo_project_transformation_ast_form_name(
         return "unsigned-multiply-power-of-two";
     case EVO_PROJECT_AST_UNSIGNED_SHIFT_POWER_OF_TWO:
         return "unsigned-shift-power-of-two";
+    case EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE:
+        return "automatic-constant-table";
+    case EVO_PROJECT_AST_STATIC_CONSTANT_TABLE:
+        return "static-constant-table";
     case EVO_PROJECT_AST_DOUBLE_NEGATED_CONDITION:
         return "double-negated-condition";
     case EVO_PROJECT_AST_SCALAR_CONDITION:

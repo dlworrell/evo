@@ -1,0 +1,1 @@
+[{"directory": ".", "file": "digest.c", "arguments": ["cc", "-std=c17", "-O2", "-c", "digest.c"]}, {"directory": ".", "file": "main.c", "arguments": ["cc", "-std=c17", "-O2", "-c", "main.c"]}]

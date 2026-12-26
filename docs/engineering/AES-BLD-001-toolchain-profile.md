@@ -18,21 +18,19 @@ Catalyst-File-ID: urn:uuid:564921ad-3bda-4def-84a0-b519169e0b5a
 - Product version: 0.43.0
 - Installed reusable-core compatibility version: 0.37.0
 
-<!-- AES-BLD-INVENTORY installed_core=26 private_product=49 production=75 normative_tests=51 -->
+<!-- AES-BLD-INVENTORY installed_core=26 private_product=54 production=80 normative_tests=51 -->
 
 ## Build-output boundary
 
 EVO retains the stable `catalyst_evo` reusable library, public header and
-`catalyst-evo.pc`, and now installs a development `evo` executable. Its first
-standalone slice executes production-provider `analyze` and projects retained
-native evidence with `report`. `evolve`/`replay` execution and complete #93
-acceptance remain draft work; the source package stays 0.43.0 until the full
-0.44.0 milestone is qualified. The reusable-core compatibility remains 0.37.0.
+`catalyst-evo.pc`, and installs the `evo` executable, which runs `analyze`,
+`evolve`, `replay` and `report` with the production providers. The source package
+stays 0.43.0 until the 1.0 stabilization. The reusable-core compatibility remains 0.37.0.
 
 The machine profile retains `build.kind: c-library` so existing library symbol,
 consumer and metadata obligations stay active. Its complete source and install
 inventories also include the executable. There are 26 installed-core sources,
-49 private/product sources (48 foundation sources plus the program entry), and
+54 private/product sources (53 foundation sources plus the program entry), and
 51 normative C fixtures. The private headers and foundation library are not
 installed. Both frontends statically link the private program implementation;
 no uninstalled product library or source-relative runtime asset is required.
@@ -60,9 +58,9 @@ their versions as evidence.
 revision it projects to:
 
 - **26 installed-core production sources** in `catalyst_evo`;
-- **49 private source-optimizer/product production sources**: 48 in
+- **54 private source-optimizer/product production sources**: 53 in
   `catalyst_evo_project_foundation` plus the standalone program entry;
-- **75 total production sources**; and
+- **80 total production sources**; and
 - **51 normative build/test targets**.
 
 `scripts/verify_aes_bld_profile.py` derives the CMake target membership, compares
@@ -117,6 +115,7 @@ workflow coverage. Its current `source-optimizer` gates are:
 | Project Orchestration | `.github/workflows/project-orchestration.yml` | Candidate + production release evidence |
 | Production Providers | `.github/workflows/production-providers.yml` | Candidate + production release evidence |
 | Production Provider Async Lifecycle | `.github/workflows/production-provider-async.yml` | Candidate + production release evidence |
+| Standalone CLI | `.github/workflows/standalone.yml` | Candidate + production release evidence |
 
 Together these gates cover immutable ingestion, normalized analysis, canonical
 recipes, AST-aware transformations, isolated candidate materialization,

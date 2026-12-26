@@ -455,6 +455,79 @@ static uint32_t evo_search_location_mask(evo_project_source_location_kind_t kind
     }
 }
 
+/* Returns the text after "identity@version" when the message names the entry. */
+static const char *evo_search_eligibility_hints(
+    const char *message,
+    const evo_project_transformation_catalogue_entry_t *entry)
+{
+    const size_t identity_size = strlen(entry->identity);
+    char version[16];
+    const int written = evo_project_format(
+        version, sizeof(version), "@%u", (unsigned int)entry->implementation_version);
+
+    if (written <= 0 || (size_t)written >= sizeof(version) ||
+        strncmp(message, entry->identity, identity_size) != 0 ||
+        strncmp(message + identity_size, version, (size_t)written) != 0) {
+        return NULL;
+    }
+    message += identity_size + (size_t)written;
+    return *message == '\0' || *message == ' ' ? message : NULL;
+}
+
+/*
+ * Structural eligibility records narrow the search to applicable pairs. A
+ * location without any such record keeps the unfiltered behaviour.
+ */
+static bool evo_search_eligibility(
+    const evo_project_search_config_t *config,
+    const evo_project_transformation_catalogue_entry_t *entry,
+    const char *target_identity,
+    const char **hints)
+{
+    const evo_project_analysis_t *analysis = config->recipe_context.analysis;
+    bool constrained = false;
+    size_t index;
+
+    *hints = NULL;
+    for (index = 0U; index < analysis->optimization_record_count; index += 1U) {
+        const evo_project_optimization_record_t *record =
+            &analysis->optimization_records[index];
+
+        if (record->location_identity == NULL || record->pass_name == NULL ||
+            record->message == NULL ||
+            strcmp(record->location_identity, target_identity) != 0 ||
+            strcmp(record->pass_name, EVO_PROJECT_ELIGIBILITY_PASS_NAME) != 0) {
+            continue;
+        }
+        constrained = true;
+        *hints = evo_search_eligibility_hints(record->message, entry);
+        if (*hints != NULL) {
+            return true;
+        }
+    }
+    return !constrained;
+}
+
+/* Finds " name=" in the hints and returns its value and size. */
+static const char *evo_search_hint(
+    const char *hints,
+    const char *name,
+    size_t *size)
+{
+    const size_t name_size = strlen(name);
+
+    while (hints != NULL && *hints == ' ') {
+        hints += 1;
+        if (strncmp(hints, name, name_size) == 0 && hints[name_size] == '=') {
+            hints += name_size + 1U;
+            *size = strcspn(hints, " ");
+            return hints;
+        }
+        hints += strcspn(hints, " ");
+    }
+    return NULL;
+}
+
 static bool evo_search_entry_allowed_at_target(
     const evo_project_search_config_t *config,
     const evo_project_transformation_catalogue_entry_t *entry,
@@ -465,8 +538,11 @@ static bool evo_search_entry_allowed_at_target(
     const uint32_t mask =
         location == NULL ? 0U : evo_search_location_mask(location->kind);
 
+    const char *hints;
+
     return location != NULL && mask != 0U &&
-           (entry->allowed_location_kinds & mask) != 0U;
+           (entry->allowed_location_kinds & mask) != 0U &&
+           evo_search_eligibility(config, entry, target_identity, &hints);
 }
 
 static bool evo_search_logical_duplicate(
@@ -494,6 +570,41 @@ static bool evo_search_logical_duplicate(
     return false;
 }
 
+static int64_t evo_search_hint_integer(
+    const char *hint,
+    size_t hint_size,
+    int64_t minimum,
+    int64_t maximum)
+{
+    int64_t value = 0;
+    size_t index;
+
+    for (index = 0U; index < hint_size; index += 1U) {
+        if (hint[index] < '0' || hint[index] > '9' ||
+            value > (INT64_MAX - 9) / 10) {
+            return minimum;
+        }
+        value = value * 10 + (int64_t)(hint[index] - '0');
+    }
+    return hint_size == 0U || value < minimum || value > maximum ? minimum : value;
+}
+
+static const char *evo_search_hint_choice(
+    const char *hint,
+    size_t hint_size,
+    const evo_project_transformation_parameter_schema_t *schema)
+{
+    size_t index;
+
+    for (index = 0U; hint_size > 0U && index < schema->choice_count; index += 1U) {
+        if (strlen(schema->choices[index]) == hint_size &&
+            strncmp(schema->choices[index], hint, hint_size) == 0) {
+            return schema->choices[index];
+        }
+    }
+    return schema->choices[0];
+}
+
 static bool evo_search_default_parameters(
     const evo_project_search_config_t *config,
     evo_project_search_mutable_recipe_t *mutable_recipe,
@@ -501,8 +612,14 @@ static bool evo_search_default_parameters(
     const evo_project_transformation_catalogue_entry_t *entry)
 {
     evo_project_recipe_parameter_value_t *parameters;
+    const char *hints;
     size_t index;
 
+    (void)evo_search_eligibility(
+        config,
+        entry,
+        mutable_recipe->records[record_index].target_location_identity,
+        &hints);
     if (entry->parameter_schema_count > mutable_recipe->parameter_capacity ||
         entry->parameter_schema_count >
             config->recipe_context.limits.max_parameters_per_record) {
@@ -516,6 +633,8 @@ static bool evo_search_default_parameters(
         const evo_project_transformation_parameter_schema_t *schema =
             &entry->parameter_schemas[index];
         evo_project_recipe_parameter_value_t *parameter = &parameters[index];
+        size_t hint_size = 0U;
+        const char *hint = evo_search_hint(hints, schema->identity, &hint_size);
 
         parameter->identity = schema->identity;
         parameter->kind = schema->kind;
@@ -524,13 +643,15 @@ static bool evo_search_default_parameters(
             parameter->boolean_value = false;
             break;
         case EVO_PROJECT_RECIPE_PARAMETER_INTEGER:
-            parameter->integer_value = schema->minimum_integer;
+            parameter->integer_value = evo_search_hint_integer(
+                hint, hint_size, schema->minimum_integer, schema->maximum_integer);
             break;
         case EVO_PROJECT_RECIPE_PARAMETER_CHOICE:
             if (schema->choice_count == 0U || schema->choices == NULL) {
                 return false;
             }
-            parameter->choice_value = schema->choices[0];
+            parameter->choice_value =
+                evo_search_hint_choice(hint, hint_size, schema);
             break;
         default:
             return false;

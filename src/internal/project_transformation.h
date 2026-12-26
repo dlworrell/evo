@@ -49,7 +49,9 @@ typedef enum evo_project_transformation_ast_form {
     EVO_PROJECT_AST_UNSIGNED_MULTIPLY_POWER_OF_TWO = 3,
     EVO_PROJECT_AST_UNSIGNED_SHIFT_POWER_OF_TWO = 4,
     EVO_PROJECT_AST_DOUBLE_NEGATED_CONDITION = 5,
-    EVO_PROJECT_AST_SCALAR_CONDITION = 6
+    EVO_PROJECT_AST_SCALAR_CONDITION = 6,
+    EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE = 7,
+    EVO_PROJECT_AST_STATIC_CONSTANT_TABLE = 8
 } evo_project_transformation_ast_form_t;
 
 typedef enum evo_project_transformation_operator {

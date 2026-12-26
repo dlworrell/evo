@@ -30,6 +30,13 @@ typedef enum evo_project_json_status {
     EVO_PROJECT_JSON_OUT_OF_MEMORY = 3
 } evo_project_json_status_t;
 
+/*
+ * Upper bound on the tokens a text can hold. Every token but the root follows
+ * one of the counted structural bytes, so a caller need not reserve one token
+ * for each input byte.
+ */
+size_t evo_project_json_token_bound(const char *json, size_t json_size);
+
 evo_project_json_status_t evo_project_json_parse(
     const char *text,
     size_t text_size,

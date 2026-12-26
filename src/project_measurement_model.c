@@ -57,7 +57,6 @@ static bool evo_measurement_workload_valid(
         (policy->outlier_policy != EVO_PROJECT_MEASUREMENT_OUTLIER_NONE &&
          policy->outlier_policy !=
              EVO_PROJECT_MEASUREMENT_OUTLIER_ABSOLUTE_MEDIAN) ||
-        policy->max_runtime_range_ppm > EVO_PROJECT_MEASUREMENT_PPM_SCALE ||
         policy->comparison_tolerance_ppm > EVO_PROJECT_MEASUREMENT_PPM_SCALE ||
         policy->minimum_improvement_ppm > EVO_PROJECT_MEASUREMENT_PPM_SCALE ||
         policy->timeout_ms == 0U ||
