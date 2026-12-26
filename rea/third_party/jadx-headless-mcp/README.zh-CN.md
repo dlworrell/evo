@@ -27,10 +27,11 @@ jadx 由两部分组成：`jadx-core` 反编译引擎，和包在外面给人手
 | `get_app_info` | 包名、版本、minSdk/targetSdk、权限 |
 | `get_android_manifest` | 完整的解码后 AndroidManifest.xml |
 | `get_main_activity_class` | LAUNCHER Activity 的 FQN |
+| `get_main_application_classes_names` | Manifest `package` 下的类 FQN —— 用来轻量确认「是否加载了正确的 APK」 |
 | `list_classes` | 分页的类 FQN 列表 |
 | `search_classes_by_keyword` | 按 FQN 子串搜索类 |
-| `get_class_source` | 反编译的 Java 源码 |
-| `get_smali_of_class` | smali 反汇编 |
+| `get_class_source` | 反编译的 Java 源码。jadx 遇到反编译 stub 时自动回退 smali（标记 `// [jadx java-decompile failed → smali]`；`smali_fallback=false` 可关闭）。可用 `offset`（源码的 UTF-8 字节偏移）分页，响应头报告 `total_bytes`/`next_offset`。 |
+| `get_smali_of_class` | smali 反汇编。可用 `offset`（UTF-8 字节偏移）分页，响应头报告 `total_bytes`/`next_offset` |
 | `get_methods_of_class` | 类的方法签名列表 |
 | `get_method_by_name` | 单个方法的源码 |
 | `get_fields_of_class` | 字段列表（含类型） |
@@ -78,6 +79,22 @@ jadx 由两部分组成：`jadx-core` 反编译引擎，和包在外面给人手
 ```
 
 服务器通过 stdio 跑 MCP 协议。日志全部走 stderr。
+
+### 启动选项
+
+与 `--apk` / `--max-source-bytes` 一起作为 `args` 传入（都可选；带 per-APK 语义的可在运行时由 `load_apk` 覆盖）：
+
+| 参数 | 默认 | 含义 |
+|---|---|---|
+| `--threads <n>` | `min(CPU, 4)` | jadx 预反编译 worker 数（控制峰值内存）。`0` = 用满所有核。 |
+| `--include-packages <list>` | — | 逗号分隔的包名/FQN 前缀白名单（如 `com.gcash,com.mynt`），可重复。被丢弃的类会 unload。 |
+| `--exclude-packages <list>` | — | 逗号分隔的包名前缀黑名单（如 `androidx,kotlin`），可重复。与 include 组合时须「匹配 include 且不匹配 exclude」。 |
+| `--code-cache-size <n>` | `64` | 内存中保留的已反编译顶层类上限（LRU，经 `JavaClass.unload()` 淘汰）。`0` = 不限。 |
+| `--resources <full\|lite\|none>` | `full` | `full`：全部资源文件；`lite`：只保留 Manifest + `values/strings` XML + `resources.arsc`；`none`：隐藏非 Manifest 资源（`get_strings` 不可用）。 |
+| `--max-scan <n>` | 分级 | `search_classes_by_keyword` 的 `code` scope 扫描类数上限（`0` = 内置默认：带包前缀 20000、不带 5000）。 |
+| `--decompile-timeout-ms <n>` | `90000` | 单个整类反编译的硬墙钟预算，防止一个超大混淆类把进程卡死。排队等待另有单独上限（`min(该值, 30s)`），不计入执行预算。 |
+
+跑 `--help` 看完整列表（含下文 `--transport http` 的远程参数）。
 
 ## 作为 Claude Code 插件安装
 
@@ -264,6 +281,43 @@ JAVA_OPTS="-Xmx8g" ./bin/jadx-headless-mcp
 - [`mobilehackinglab/jadx-mcp-plugin`](https://github.com/mobilehackinglab/jadx-mcp-plugin) —— 另一套 GUI 插件实现
 
 如果它们出了值得移植的新工具，欢迎来本项目开 issue。
+
+## 被谁使用
+
+- **[REA](https://github.com/morluto/rea)**（`morluto/rea`）把本项目作为其 Android APK 静态分析的上游分析引擎集成。REA 以**未经修改、按 commit 固定**的 git submodule 方式接入（`third_party/jadx-headless-mcp`，固定在 `v0.7.1` 的 commit `5844800`），**no upstream patches**（该版本无任何上游改动），并以 SHA-256 锁定它实际运行的发布 JAR。佐证见 REA 的 [`third_party/README.md`](https://github.com/morluto/rea/blob/main/third_party/README.md) 与 [`docs/android-analysis.md`](https://github.com/morluto/rea/blob/main/docs/android-analysis.md)；固定的版本 / commit / 摘要记录在 [`src/android/JadxRelease.ts`](https://github.com/morluto/rea/blob/main/src/android/JadxRelease.ts)。
+
+想在自己的项目里按摘要固定这个引擎？下方的发布 JAR 摘要表可用来按同样方式校验下载。
+
+## 发布校验（SHA-256）
+
+每个 [GitHub Release](../../releases) 都附带可移植 fat jar `jadx-headless-mcp-<version>-all.jar`（外加发行 zip，以及自 v0.7.1 起的 `jadx-headless-mcp.sha256` 资产）。要固定或校验某次下载 —— 就像 Claude Code 插件的 [`.mcp.json`](.mcp.json) 所做的、以及任何按摘要锁定该 JAR 的下游集成方所需的那样 —— 把 fat jar 的 SHA-256 与下表核对：
+
+| 版本 | `jadx-headless-mcp-<version>-all.jar` 的 SHA-256 |
+|---|---|
+| v0.8.0 | `4b9a01c23845c123c217840182d2b5f2c26a7ca20dec3d08810b310fc80a2372` |
+| v0.7.2 | `f4597565f1a3410c03e1da4f5e3a508626fc6a02236452bf09bbf0c20cda2131` |
+| v0.7.1 | `6e5eacf500b64292bfb73c49797c1958f6ee44646e43e868039ae7feb573ff75` |
+| v0.7.0 | `18438a640d0c98a5afcb93e4a9f47c1491e38173a8d6841f1615886d5433ec07` |
+| v0.6.0 | `7b8dc9187637266ea665be9537e367918e9b69b6633a755d096604590dbdf3e5` |
+| v0.5.1 | `a649431098b0e1af6ffe349cb3d02ef2273302d122db25091801a4294de3c755` |
+| v0.5.0 | `211201ec93825a59e98b43c9b8fd509aa9d8c97f37e03ed0e3166c4fb71f1694` |
+| v0.4.0 | `1ce76f4bab525a7acd609f0549b1a7a673887ea5a2e74a4fbd1e6bc35e075a97` |
+| v0.3.0 | `433fffdb49aea891e628dc5dc1c2338e4f0f35bb8c6e52a681bc8686a951670e` |
+| v0.1.0 | `7e7846a4383c4b159c13ca5188db177b27e5d1f4e0e36c668b8a3e7fcedf70df` |
+
+本地计算摘要：
+
+```bash
+# macOS / Linux
+sha256sum jadx-headless-mcp-0.8.0-all.jar
+```
+
+```powershell
+# Windows PowerShell
+(Get-FileHash -Algorithm SHA256 jadx-headless-mcp-0.8.0-all.jar).Hash.ToLowerInvariant()
+```
+
+> **维护者注记：** 每次新发布都要在此表补一行。同一摘要会作为该次发布的 `jadx-headless-mcp.sha256` 资产发布，并在 [`.mcp.json`](.mcp.json) 里 pin —— 三处保持一致。
 
 ## 致谢
 

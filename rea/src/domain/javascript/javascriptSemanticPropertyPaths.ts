@@ -42,15 +42,15 @@ const joinPropertySelections = (
   if (keyCovers(incoming, previous)) return incoming;
   if (previous === null || incoming === null) return null;
   if (typeof previous !== "object" && typeof incoming !== "object") return null;
-  if (typeof previous === "object" && typeof incoming === "object")
+  if (typeof previous === "object" && typeof incoming === "object") {
+    const excluded = new Set(incoming.excludedKeys);
     return {
-      excludedKeys: previous.excludedKeys.filter((key) =>
-        incoming.excludedKeys.includes(key),
-      ),
+      excludedKeys: previous.excludedKeys.filter((key) => excluded.has(key)),
       ...(previous.startIndex === undefined || incoming.startIndex === undefined
         ? {}
         : { startIndex: Math.min(previous.startIndex, incoming.startIndex) }),
     };
+  }
   const selected = typeof previous === "object" ? previous : incoming;
   const scalar = typeof previous === "object" ? incoming : previous;
   if (typeof selected !== "object" || typeof scalar === "object") return null;
@@ -148,13 +148,38 @@ export class SemanticPropertyPathCoverage {
     path: JavaScriptSemanticPropertyPath,
     contexts?: readonly (string | undefined)[],
   ): boolean {
+    return this.#reaches(path, contexts, false);
+  }
+
+  /** Whether a retained prefix covers this path or any member below it. */
+  touches(
+    path: JavaScriptSemanticPropertyPath,
+    contexts?: readonly (string | undefined)[],
+  ): boolean {
+    return this.#reaches(path, contexts, true);
+  }
+
+  #reaches(
+    path: JavaScriptSemanticPropertyPath,
+    contexts: readonly (string | undefined)[] | undefined,
+    below: boolean,
+  ): boolean {
     const pending = [{ node: this.#root, offset: 0 }];
     while (pending.length > 0) {
       const current = pending.pop();
       if (current === undefined) break;
       if (current.node.terminal) return true;
       const key = path[current.offset];
-      if (key === undefined) continue;
+      if (key === undefined) {
+        // Retained prefixes only create nodes along their own path, so any
+        // child here belongs to a member below the queried path.
+        if (
+          below &&
+          (current.node.exact.size > 0 || current.node.selectors.size > 0)
+        )
+          return true;
+        continue;
+      }
       const context = contexts?.[current.offset];
       if (key !== null && typeof key !== "object") {
         const exact = current.node.exact.get(
@@ -182,10 +207,13 @@ const keyCovers = (
     return typeof covering === "object"
       ? semanticPropertyPathKeyMatches(covering, String(key))
       : String(covering) === String(key);
-  return (
-    typeof covering === "object" &&
-    covering.excludedKeys.every((name) => key.excludedKeys.includes(name)) &&
-    (covering.startIndex === undefined ||
-      (key.startIndex !== undefined && covering.startIndex <= key.startIndex))
-  );
+  if (typeof covering !== "object") return false;
+  if (
+    covering.startIndex !== undefined &&
+    (key.startIndex === undefined || covering.startIndex > key.startIndex)
+  )
+    return false;
+  if (covering.excludedKeys.length === 0) return true;
+  const excluded = new Set(key.excludedKeys);
+  return covering.excludedKeys.every((name) => excluded.has(name));
 };

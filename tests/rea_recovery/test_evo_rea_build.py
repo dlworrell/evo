@@ -123,6 +123,12 @@ class Discovery(unittest.TestCase):
             with self.assertRaises(ValueError):
                 rb.rea_command([forbidden])
         self.assertEqual(rb.rea_command(["mcp"]), ["node", "scripts/rea.mjs", "mcp"])
+        for forbidden in (["mcp", "add", "codex"], ["mcp", "remove"], ["config", "--set", "A=b"],
+                          ["config", "--json", "--set=A=b"], ["config", "--unset", "A"]):
+            with self.subTest(forbidden), self.assertRaises(ValueError):
+                rb.rea_command(forbidden)
+        for allowed in (["config"], ["config", "--get", "A"], ["analyze", "add"]):
+            self.assertEqual(rb.rea_command(allowed)[2:], allowed)
 
 
 class PublishedKeys(unittest.TestCase):

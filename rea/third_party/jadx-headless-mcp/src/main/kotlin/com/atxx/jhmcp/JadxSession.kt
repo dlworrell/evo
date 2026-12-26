@@ -6,20 +6,27 @@ import jadx.api.JavaClass
 import jadx.api.JavaField
 import jadx.api.JavaMethod
 import jadx.api.JavaNode
+import jadx.api.JhmcpJadxAccess
 import jadx.api.ResourceFile
 import jadx.api.ResourceType
+import jadx.core.dex.attributes.AFlag
+import jadx.core.dex.nodes.ClassNode
+import jadx.core.dex.nodes.FieldNode
+import jadx.core.dex.nodes.MethodNode
 import jadx.core.xmlgen.ResContainer
 import org.slf4j.LoggerFactory
 import java.io.Closeable
 import java.io.File
 import java.util.Collections
 import java.util.concurrent.Callable
+import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.ZipFile
 
 class JadxSession private constructor(
@@ -86,18 +93,18 @@ class JadxSession private constructor(
     val classFqns: List<String> by lazy { classes.map { it.fullName } }
 
     /**
-     * Every class INCLUDING nested/inner ones. jadx's `decompiler.classes` returns only top-level
-     * classes; inner classes (and Kotlin `$Companion`) are reachable solely via `getInnerClasses()`.
-     * Flattening them here is what makes `Outer$Companion` / `Outer.Inner` addressable by name.
+     * Every class INCLUDING nested/inner ones, built without materializing `JavaClass.innerClasses`
+     * (which calls `load()` / decompile in jadx 1.5.x). Uses [JadxDecompiler.getClassesWithInners]
+     * so exact/`$Companion` lookup stays addressable without whole-APK code generation.
      */
     val allClasses: List<JavaClass> by lazy {
-        val out = ArrayList<JavaClass>(classes.size + classes.size / 4)
-        val stack = ArrayDeque(classes)
-        while (stack.isNotEmpty()) {
-            val c = stack.removeLast()
+        val raw = decompiler.classesWithInners
+        val out = ArrayList<JavaClass>(raw.size)
+        for (c in raw) {
+            // Match getClasses() filtering: skip DONT_GENERATE / no-code synthetic shells.
+            if (c.isNoCode) continue
+            if (packageFilter.active && !packageFilter.keep(c.fullName, c.rawName)) continue
             out += c
-            val inners = runCatching { c.innerClasses }.getOrNull()
-            if (!inners.isNullOrEmpty()) stack.addAll(inners)
         }
         out
     }
@@ -125,11 +132,24 @@ class JadxSession private constructor(
         map
     }
 
+    /**
+     * canonical simple-name → classes, so [resolveClassDetailed]'s fuzzy tier-2 (bare simple name)
+     * is a map lookup instead of a full `allClasses` canonicalize-and-scan on every miss. Built once
+     * (cost ≈ one old fuzzy query), amortized across all later lookups.
+     */
+    private val classesBySimpleName: Map<String, List<JavaClass>> by lazy {
+        val map = HashMap<String, MutableList<JavaClass>>(allClasses.size)
+        for (cls in allClasses) {
+            val simple = canonicalizeClassName(cls.fullName).substringAfterLast('.')
+            map.getOrPut(simple) { mutableListOf() }.add(cls)
+        }
+        map
+    }
+
     private val methodsByName: Map<String, List<JavaMethod>> by lazy {
         val map = HashMap<String, MutableList<JavaMethod>>(allClasses.size * 4)
         for (cls in allClasses) {
-            val methods = runCatching { cls.methods }.getOrNull() ?: continue
-            for (m in methods) {
+            for (m in metadataMethods(cls)) {
                 map.getOrPut(m.name) { mutableListOf() }.add(m)
             }
         }
@@ -163,10 +183,9 @@ class JadxSession private constructor(
             .toList()
         if (tier1.size == 1) return ClassResolution(tier1[0], emptyList())
         if (tier1.size > 1) return ClassResolution(null, tier1.map { it.fullName })
-        // Tier 2: bare simple-name match (broad) — only auto-pick when unique.
+        // Tier 2: bare simple-name match (broad) — only auto-pick when unique. Indexed lookup.
         val lastSeg = cq.substringAfterLast('.')
-        val tier2 = allClasses.asSequence()
-            .filter { canonicalizeClassName(it.fullName).substringAfterLast('.') == lastSeg }
+        val tier2 = (classesBySimpleName[lastSeg] ?: emptyList()).asSequence()
             .distinctBy { it.fullName }
             .take(50)
             .toList()
@@ -179,21 +198,13 @@ class JadxSession private constructor(
 
     /** Inner classes of [cls] with both dotted and raw (`$`) forms so callers can copy an addressable name. */
     fun innerClasses(cls: JavaClass): List<Map<String, Any>> =
-        cls.innerClasses.map {
+        metadataInnerClasses(cls).map {
             mapOf(
                 "full_name" to it.fullName,
                 "raw_name" to it.rawName,
                 "name" to it.name,
             )
         }
-
-    fun searchClasses(keyword: String, limit: Int): List<JavaClass> {
-        val kw = keyword.lowercase()
-        return classes.asSequence()
-            .filter { it.fullName.lowercase().contains(kw) }
-            .take(limit)
-            .toList()
-    }
 
     enum class SearchScope { CLASS, METHOD, FIELD, CODE }
 
@@ -244,10 +255,10 @@ class JadxSession private constructor(
             if (SearchScope.CLASS in scopes && cls.fullName.lowercase().contains(kw)) {
                 matched += SearchScope.CLASS
             }
-            if (SearchScope.METHOD in scopes && cls.methods.any { it.name.lowercase().contains(kw) }) {
+            if (SearchScope.METHOD in scopes && classNodeHasMethodName(cls, kw)) {
                 matched += SearchScope.METHOD
             }
-            if (SearchScope.FIELD in scopes && cls.fields.any { it.name.lowercase().contains(kw) }) {
+            if (SearchScope.FIELD in scopes && classNodeHasFieldName(cls, kw)) {
                 matched += SearchScope.FIELD
             }
             // CODE only on top-level classes: jadx inlines inner-class source into the outer class's
@@ -298,18 +309,18 @@ class JadxSession private constructor(
 
     fun findMethod(classFqn: String, methodName: String): JavaMethod? {
         val cls = resolveClass(classFqn) ?: return null
-        return cls.methods.firstOrNull { it.name == methodName }
+        return metadataMethods(cls).firstOrNull { it.name == methodName }
     }
 
     /** All methods matching [methodName] in the class (handles overloads). */
     fun findMethods(classFqn: String, methodName: String): List<JavaMethod> {
         val cls = resolveClass(classFqn) ?: return emptyList()
-        return cls.methods.filter { it.name == methodName }
+        return metadataMethods(cls).filter { it.name == methodName }
     }
 
     fun findField(classFqn: String, fieldName: String): JavaField? {
         val cls = resolveClass(classFqn) ?: return null
-        return cls.fields.firstOrNull { it.name == fieldName }
+        return metadataFields(cls).firstOrNull { it.name == fieldName }
     }
 
     fun getClassSource(cls: JavaClass, maxBytes: Int = maxSourceBytes): String {
@@ -353,12 +364,13 @@ class JadxSession private constructor(
     )
 
     /**
-     * Fetch decompiled Java for a class; if jadx emitted an anti-decompile / decompile-failure
-     * banner (goto stubs, "Code decompiled incorrectly", "Method not decompiled", …), transparently
-     * return the class smali instead — prefixed with a `// [jadx java-decompile failed → smali]`
-     * marker so the caller knows. Set [smaliFallback] = false to force the (partial) Java.
+     * Decompile Java for a class; if jadx emitted an anti-decompile / decompile-failure banner (goto
+     * stubs, "Code decompiled incorrectly", "Method not decompiled", …), transparently swap in the
+     * class smali instead — prefixed with a `// [jadx java-decompile failed → smali]` marker so the
+     * caller knows. Set [smaliFallback] = false to force the (partial) Java. No byte cap applied;
+     * [getClassSourceWindow] pages the result.
      */
-    fun getClassSourceSmart(cls: JavaClass, maxBytes: Int = maxSourceBytes, smaliFallback: Boolean = true): SmartCode {
+    private fun decompileClassSmartFull(cls: JavaClass, smaliFallback: Boolean): SmartCode {
         val java = decompileTimed(cls.fullName, "source", decompileTimeoutMs) {
             cls.code.orEmpty()
         }.getOrElse { err -> return SmartCode(decompileErrorBanner(cls, "source", err), "java", false, emptyList()) }
@@ -369,14 +381,33 @@ class JadxSession private constructor(
                 cls.smali.orEmpty()
             }.getOrElse { err -> return SmartCode(decompileErrorBanner(cls, "smali", err), "smali", true, markers) }
             rememberDecompiled(cls)
-            return SmartCode(truncateToBytes(smaliFallbackHeader(cls.fullName, markers) + smali, maxBytes), "smali", true, markers)
+            return SmartCode(smaliFallbackHeader(cls.fullName, markers) + smali, "smali", true, markers)
         }
-        return SmartCode(truncateToBytes(java, maxBytes), "java", false, markers)
+        return SmartCode(java, "java", false, markers)
+    }
+
+    /** A UTF-8 byte window of the smart (Java-or-smali) source for paging a huge class. */
+    data class SourceWindow(
+        val text: String,
+        val totalBytes: Int,
+        val nextOffset: Int,
+        val kind: String,
+        val fellBack: Boolean,
+    )
+
+    /**
+     * Slice a window out of the smart (Java-or-smali) source for paging huge classes, mirroring
+     * [getClassSmaliWindow]. [offset]/[limit] are UTF-8 byte offsets (same unit as `max_bytes`).
+     */
+    fun getClassSourceWindow(cls: JavaClass, offset: Int, limit: Int, smaliFallback: Boolean = true): SourceWindow {
+        val full = decompileClassSmartFull(cls, smaliFallback)
+        val w = byteWindow(full.text, offset, limit)
+        return SourceWindow(w.text, w.totalBytes, w.nextOffset, full.kind, full.fellBack)
     }
 
     /**
      * Java body of a single method, or its smali when the Java body is an anti-decompile stub.
-     * The pinpoint version of [getClassSourceSmart] — only the requested method's smali is returned.
+     * The pinpoint counterpart of [decompileClassSmartFull] — only the requested method's smali is returned.
      */
     fun getMethodBodySmart(method: JavaMethod, maxBytes: Int = maxSourceBytes, smaliFallback: Boolean = true): SmartCode {
         val java = getMethodSource(method)
@@ -426,26 +457,29 @@ class JadxSession private constructor(
         return MethodSmali(methodName, blocks, blocks.isNotEmpty())
     }
 
-    /** Slice a byte window out of the class smali (for paging huge classes). */
+    /** Slice a UTF-8 byte window out of the class smali (for paging huge classes). */
     fun getClassSmaliWindow(cls: JavaClass, offset: Int, limit: Int): Triple<String, Int, Int> {
         val smali = decompileTimed(cls.fullName, "smali", decompileTimeoutMs) {
             cls.smali.orEmpty()
         }.getOrElse { err -> return Triple(decompileErrorBanner(cls, "smali", err), 0, 0) }
         rememberDecompiled(cls)
-        val total = smali.length
-        if (offset >= total) return Triple("", total, total)
-        val from = offset.coerceIn(0, total)
-        val to = (from + limit).coerceAtMost(total)
-        return Triple(smali.substring(from, to), total, to)
+        val w = byteWindow(smali, offset, limit)
+        return Triple(w.text, w.totalBytes, w.nextOffset)
     }
 
     // Smali block slicing (extractMethodBlocks / parseSmaliMethodName) now lives in SmaliSlicing.kt
     // so it is unit-testable without an APK.
 
     /**
-     * Run [block] on the decompile worker with a wall-clock [timeoutMs] budget.
-     * On timeout the worker thread is interrupted; jadx may still be computing until
-     * it honors interrupt, but the MCP call returns immediately so the server unblocks.
+     * Run [block] on the decompile worker with a wall-clock [timeoutMs] budget that counts only the
+     * task's own EXECUTION time, never the time it spent queued behind another request.
+     *
+     * Why this matters under the HTTP transport (concurrent clients, one shared worker): the naive
+     * `future.get(timeoutMs)` charges queue wait to the timeout, so a request that merely waited its
+     * turn would "time out" and then `shutdownNow()` the pool — interrupting a *sibling's* perfectly
+     * healthy, nearly-finished decompile. Here a queued task is given a bounded queue-wait allowance
+     * and the pool is retired only when a task overruns its own execution budget. Each request already
+     * polices itself, so no request needs to kill another's work on its behalf.
      */
     private fun <T> decompileTimed(
         classFqn: String,
@@ -453,50 +487,71 @@ class JadxSession private constructor(
         timeoutMs: Long,
         block: () -> T,
     ): Result<T> {
-        val started = System.currentTimeMillis()
+        val submittedAt = System.currentTimeMillis()
+        val execStart = AtomicLong(0L) // set by the worker the moment it actually starts running block()
         val pool = decompilePool
         val future = try {
-            pool.submit(Callable { block() })
+            pool.submit(Callable { execStart.set(System.currentTimeMillis()); block() })
         } catch (re: RejectedExecutionException) {
             // Pool was retired concurrently (a sibling call timed out and rebuilt it). Transient.
             return Result.failure(re)
         }
-        return try {
-            val value = future.get(timeoutMs, TimeUnit.MILLISECONDS)
-            val elapsed = System.currentTimeMillis() - started
-            if (elapsed > 2_000) {
-                System.err.println("[jhmcp] $kind $classFqn took ${elapsed}ms")
-            }
-            Result.success(value)
-        } catch (te: TimeoutException) {
-            future.cancel(true)
-            // The worker is still running the (likely uninterruptible) decompile. Retire this pool so
-            // its abandoned daemon worker stops blocking the queue, and hand later calls a fresh one.
-            synchronized(poolLock) {
-                if (decompilePool === pool) {
-                    pool.shutdownNow()
-                    decompilePool = newDecompilePool()
+        // Bound the pure-queue wait so a genuinely wedged pool still fails loudly, but keep it well
+        // under the execution budget so the worst-case latency is queue-wait + execution rather than
+        // 2×timeout. Predecessors retire the pool within their own budget, so the queue normally
+        // clears far sooner than this cap.
+        val maxQueueWaitMs = timeoutMs.coerceAtMost(30_000L)
+        while (true) {
+            val decision = decompileWaitDecision(
+                nowMs = System.currentTimeMillis(),
+                submittedAtMs = submittedAt,
+                execStartMs = execStart.get(),
+                timeoutMs = timeoutMs,
+                maxQueueWaitMs = maxQueueWaitMs,
+            )
+            if (decision is WaitDecision.Retire) {
+                // Either never picked up within the queue allowance (pool wedged) or the task overran
+                // its own execution budget → retire the stuck pool and hand later calls a fresh one.
+                future.cancel(true)
+                synchronized(poolLock) {
+                    if (decompilePool === pool) {
+                        pool.shutdownNow()
+                        decompilePool = newDecompilePool()
+                    }
                 }
+                val msg = "decompile $kind timed out after ${timeoutMs}ms for $classFqn " +
+                    "(max_bytes only truncates AFTER jadx finishes — use get_class_summary / get_method_by_name)"
+                System.err.println("[jhmcp] $msg")
+                log.warn(msg)
+                return Result.failure(TimeoutException(msg))
             }
-            val msg = "decompile $kind timed out after ${timeoutMs}ms for $classFqn " +
-                "(max_bytes only truncates AFTER jadx finishes — use get_class_summary / get_method_by_name)"
-            System.err.println("[jhmcp] $msg")
-            log.warn(msg)
-            Result.failure(TimeoutException(msg))
-        } catch (ee: ExecutionException) {
-            val cause = ee.cause ?: ee
-            System.err.println("[jhmcp] decompile $kind failed for $classFqn: ${cause.message}")
-            Result.failure(cause)
-        } catch (ie: InterruptedException) {
-            Thread.currentThread().interrupt()
-            future.cancel(true)
-            Result.failure(ie)
+            try {
+                val value = future.get((decision as WaitDecision.Wait).budgetMs, TimeUnit.MILLISECONDS)
+                val elapsed = System.currentTimeMillis() - (execStart.get().takeIf { it > 0L } ?: submittedAt)
+                if (elapsed > 2_000) System.err.println("[jhmcp] $kind $classFqn took ${elapsed}ms")
+                return Result.success(value)
+            } catch (te: TimeoutException) {
+                // Budget slice elapsed without completion → loop and re-evaluate the policy. A task
+                // still inside its execution budget keeps waiting; a wedged/overrun one retires above.
+                continue
+            } catch (ce: CancellationException) {
+                // Our queued task was drained when a sibling call retired the pool. Transient.
+                return Result.failure(ce)
+            } catch (ee: ExecutionException) {
+                val cause = ee.cause ?: ee
+                System.err.println("[jhmcp] decompile $kind failed for $classFqn: ${cause.message}")
+                return Result.failure(cause)
+            } catch (ie: InterruptedException) {
+                Thread.currentThread().interrupt()
+                future.cancel(true)
+                return Result.failure(ie)
+            }
         }
     }
 
     private fun decompileErrorBanner(cls: JavaClass, kind: String, err: Throwable): String {
-        val methods = runCatching { cls.methods.size }.getOrDefault(-1)
-        val fields = runCatching { cls.fields.size }.getOrDefault(-1)
+        val methods = runCatching { metadataMethodNodes(cls.classNode).size }.getOrDefault(-1)
+        val fields = runCatching { metadataFieldNodes(cls.classNode).size }.getOrDefault(-1)
         return buildString {
             appendLine("// ERROR: jadx $kind failed for ${cls.fullName}")
             appendLine("// reason: ${err.message ?: err.javaClass.simpleName}")
@@ -507,14 +562,14 @@ class JadxSession private constructor(
     }
 
     /**
-     * Class skeleton without method/field bodies.
-     * Note: jadx's `JavaClass.getMethods()`/`getFields()` can force full decompile on some
-     * builds (especially control-flow-obfuscated classes). We still wrap with the hard timeout
-     * so summary cannot hang MCP for hours.
+     * Class skeleton from [ClassNode] metadata only — no `JavaClass.load()` / code generation.
+     * Signatures come from parsed method/field nodes (may include synthetics; `def_pos` stays 0
+     * until a later source request decompiles the class). Overload identity (name + arg types)
+     * matches the [JavaMethod] wrappers used by get_method_by_name / get_method_body.
      */
     fun summarizeClass(cls: JavaClass): Map<String, Any> {
-        val skeleton = decompileTimed(cls.fullName, "summary", decompileTimeoutMs) {
-            val methods = cls.methods.map { m ->
+        return try {
+            val methods = metadataMethods(cls).map { m ->
                 mapOf(
                     "name" to m.name,
                     "signature" to buildString {
@@ -529,25 +584,26 @@ class JadxSession private constructor(
                     "def_pos" to m.defPos,
                 )
             }
-            val fields = cls.fields.map { f ->
+            val fields = metadataFields(cls).map { f ->
                 mapOf(
                     "name" to f.name,
                     "type" to shortType(f.type.toString()),
                     "def_pos" to f.defPos,
                 )
             }
+            val inners = metadataInnerClasses(cls)
             mapOf(
                 "full_name" to cls.fullName,
                 "name" to cls.name,
                 "method_count" to methods.size,
                 "field_count" to fields.size,
-                "inner_class_count" to cls.innerClasses.size,
+                "inner_class_count" to inners.size,
                 "methods" to methods,
                 "fields" to fields,
-                "inner_classes" to cls.innerClasses.map { it.fullName },
+                "inner_classes" to inners.map { it.fullName },
+                "inventory" to "class_node_metadata",
             )
-        }
-        val result = skeleton.getOrElse { err ->
+        } catch (err: Exception) {
             mapOf(
                 "full_name" to cls.fullName,
                 "name" to cls.name,
@@ -557,11 +613,9 @@ class JadxSession private constructor(
                 "methods" to emptyList<Any>(),
                 "fields" to emptyList<Any>(),
                 "inner_classes" to emptyList<Any>(),
-                "hint" to "summary timed out — class likely control-flow obfuscated; try search_method_by_name / DEX strings",
+                "hint" to "metadata summary failed — try search_method_by_name / DEX strings",
             )
         }
-        if (result["error"] == null) rememberDecompiled(cls)
-        return result
     }
 
     /**
@@ -611,6 +665,45 @@ class JadxSession private constructor(
     private fun rememberDecompiled(cls: JavaClass) {
         decompileLru.remember(cls)
     }
+
+    // ── ClassNode metadata (no JavaClass.load / decompile) ───────────────────────
+
+    /**
+     * Methods as [JavaMethod] wrappers built from [ClassNode.getMethods] via
+     * [JadxDecompiler.convertMethodNode] — does not call [JavaClass.getMethods].
+     */
+    fun metadataMethods(cls: JavaClass): List<JavaMethod> {
+        val nodes = metadataMethodNodes(cls.classNode)
+        return nodes.map { JhmcpJadxAccess.wrapMethod(decompiler, it) }
+            .sortedBy { it.name }
+    }
+
+    /** Fields as [JavaField] wrappers from [ClassNode.getFields] without [JavaClass.getFields]. */
+    fun metadataFields(cls: JavaClass): List<JavaField> {
+        val nodes = metadataFieldNodes(cls.classNode)
+        return nodes.map { JhmcpJadxAccess.wrapField(decompiler, it) }
+    }
+
+    /** Inner classes from [ClassNode.getInnerClasses] without [JavaClass.getInnerClasses]. */
+    fun metadataInnerClasses(cls: JavaClass): List<JavaClass> {
+        return cls.classNode.innerClasses
+            .asSequence()
+            .filter { !it.contains(AFlag.DONT_GENERATE) }
+            .map { JhmcpJadxAccess.wrapClass(decompiler, it) }
+            .toList()
+    }
+
+    private fun metadataMethodNodes(node: ClassNode): List<MethodNode> =
+        node.methods.filter { !it.contains(AFlag.DONT_GENERATE) }
+
+    private fun metadataFieldNodes(node: ClassNode): List<FieldNode> =
+        node.fields.filter { !it.contains(AFlag.DONT_GENERATE) }
+
+    private fun classNodeHasMethodName(cls: JavaClass, kwLower: String): Boolean =
+        metadataMethodNodes(cls.classNode).any { it.alias.lowercase().contains(kwLower) }
+
+    private fun classNodeHasFieldName(cls: JavaClass, kwLower: String): Boolean =
+        metadataFieldNodes(cls.classNode).any { it.alias.lowercase().contains(kwLower) }
 
     private fun shortType(s: String): String {
         // Strip leading package on common types to keep summary readable:

@@ -1,5 +1,6 @@
+import { isAborted } from "../domain/analysisErrorCore.js";
 import { randomUUID } from "node:crypto";
-import { AnalysisCleanupLease } from "../artifacts/AnalysisCleanupLease.js";
+import { AnalysisCleanupLease } from "../resources/index.js";
 
 import {
   hopperStartupExitCode,
@@ -8,7 +9,7 @@ import {
   type HopperStartupFailureDiagnostic,
   type HopperStartupFailureCode,
   type HopperStartupReadyDiagnostic,
-} from "../domain/hopperStartupFailure.js";
+} from "./HopperStartupFailure.js";
 import { cleanupOwnedProcessGroup } from "../process/ProcessOwnership.js";
 import {
   ProviderProcessSupervisor,
@@ -16,13 +17,11 @@ import {
   type ProviderProcessLaunch,
 } from "../process/ProviderProcess.js";
 import { parseLinuxPrivateDisplayDiagnostic } from "./LinuxPrivateDisplayDiagnostic.js";
+import { errorMessage } from "../kernel/errorMessage.js";
 
 const PYTHON_PATH = "/usr/bin/python3";
 const UNSHARE_PATH = "/usr/bin/unshare";
 const DEFAULT_PROBE_TIMEOUT_MS = 5_000;
-
-const isAborted = (signal: AbortSignal | undefined): boolean =>
-  signal?.aborted === true;
 
 export type LinuxPrivateDisplayRunnableStrategy = Exclude<
   HopperPrivateDisplayStrategy,
@@ -168,7 +167,7 @@ export const runLinuxPrivateDisplayProbe: LinuxPrivateDisplayProbeRunner =
       cleanup = {
         status: "pending",
         lease,
-        reason: cause instanceof Error ? cause.message : String(cause),
+        reason: errorMessage(cause),
       };
     }
     const snapshot = supervisor.snapshot();

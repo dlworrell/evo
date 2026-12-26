@@ -1,12 +1,15 @@
 ![EVMole](./.github/logo.svg)
 
 [![try it online](https://img.shields.io/badge/Try_It_Online-evmole.xyz-brightgreen)](https://evmole.xyz/)
+[![decompiler](https://img.shields.io/badge/Decompiler-evmole.com-brightgreen)](https://evmole.com/)
 [![npm](https://img.shields.io/npm/v/evmole)](https://www.npmjs.com/package/evmole)
 [![Crates.io](https://img.shields.io/crates/v/evmole?color=e9b44f)](https://crates.io/crates/evmole)
 [![PyPI](https://img.shields.io/pypi/v/evmole?color=006dad)](https://pypi.org/project/evmole)
 [![Go](https://img.shields.io/badge/go-pkg-00ADD8)](https://pkg.go.dev/github.com/cdump/evmole/go)
 
-EVMole is a powerful library that extracts information from Ethereum Virtual Machine (EVM) bytecode, including [function selectors](https://docs.soliditylang.org/en/latest/abi-spec.html#function-selector), arguments, [state mutability](https://docs.soliditylang.org/en/latest/contracts.html#state-mutability), persistent and transient storage layouts, and CBOR metadata, even for unverified contracts.
+EVMole analyzes deployed EVM bytecode, even for unverified contracts. It finds [function selectors](https://docs.soliditylang.org/en/latest/abi-spec.html#function-selector), infers their arguments and [state mutability](https://docs.soliditylang.org/en/latest/contracts.html#state-mutability), recovers persistent and transient storage layouts, detects proxy implementation sources, builds control-flow graphs, and extracts CBOR metadata.
+
+**[EVMole Decompiler](https://evmole.com/)**, built on this library, turns bytecode into Solidity-like code that behaves like the original, and flags the gap where it can't be exact. It is a separate hosted service, not part of this repository.
 
 ## Key Features
 
@@ -16,6 +19,7 @@ EVMole is a powerful library that extracts information from Ethereum Virtual Mac
 - Lightweight: Clean codebase with minimal external dependencies.
 - Unverified contract analysis: Extracts information even from unverified bytecode.
 - Selector dispatch classification: Distinguishes normal ABI dispatch from selectors handled by fallback logic.
+- Proxy detection: Infers possible implementation sources from runtime bytecode, including clones, storage slots, beacon lookups, selector-based routing, and EIP-7702 delegation.
 - CBOR metadata: Extracts string-keyed values from a terminal, length-suffixed CBOR map without assuming a particular compiler.
 
 
@@ -185,183 +189,199 @@ limitations, and privacy details.
  <tr>
   <td>Dataset</td>
   <td></td>
-  <td><b><i>evmole</i></b> <a href="benchmark/providers/evmole-rs/"><b><i>rs</i></b></a> · <a href="benchmark/providers/evmole-js/"><b><i>js</i></b></a> · <a href="benchmark/providers/evmole-py/"><b><i>py</i></b></a> · <a href="benchmark/providers/evmole-go/"><b><i>go</i></b></a></td>
-  <td><a href="benchmark/providers/whatsabi/"><b><i>whatsabi</i></b></a></td>
-  <td><a href="benchmark/providers/sevm/"><b><i>sevm</i></b></a></td>
-  <td><a href="benchmark/providers/evm-hound-rs/"><b><i>evmhound</i></b></a></td>
-  <td><a href="benchmark/providers/heimdall-rs/"><b><i>heimdall</i></b></a></td>
+  <td><i>evmole</i> <a href="benchmark/providers/evmole-rs/"><i>rs</i></a> · <a href="benchmark/providers/evmole-js/"><i>js</i></a> · <a href="benchmark/providers/evmole-py/"><i>py</i></a> · <a href="benchmark/providers/evmole-go/"><i>go</i></a></td>
+  <td><a href="benchmark/providers/whatsabi/"><i>whatsabi</i></a></td>
+  <td><a href="benchmark/providers/sevm/"><i>sevm</i></a></td>
+  <td><a href="benchmark/providers/evm-hound-rs/"><i>evmhnd</i></a></td>
+  <td><a href="benchmark/providers/heimdall-rs/"><i>heimdall</i></a></td>
+  <td><a href="benchmark/providers/gigahorse/"><i>gigahorse</i></a></td>
  </tr>
  <tr>
-  <td rowspan="5"><b>largest1k</b><br><sub>1000<br>addresses<br><br>24427<br>functions</sub></td>
-  <td><i>FP <sub>addrs</sub></i></td>
+  <td rowspan="5"><b>coverage2k</b><br><sub>solidity<br><br>2000<br>addresses<br><br>45650<br>functions</sub></td>
+  <td><i>FP&nbsp;<sub>addr</sub></i></td>
   <td>0 🥇</td>
-  <td>0 🥇</td>
-  <td>0 🥇</td>
-  <td>75</td>
-  <td>18</td>
- </tr>
- <tr>
-  <td><i>FN <sub>addrs</sub></i></td>
-  <td>0 🥇</td>
-  <td>0 🥇</td>
-  <td>0 🥇</td>
-  <td>40</td>
-  <td>103</td>
- </tr>
- <tr>
-  <td><i>FP <sub>funcs</sub></i></td>
-  <td>0 🥇</td>
-  <td>0 🥇</td>
-  <td>0 🥇</td>
-  <td>720</td>
-  <td>600</td>
- </tr>
- <tr>
-  <td><i>FN <sub>funcs</sub></i></td>
-  <td>0 🥇</td>
-  <td>0 🥇</td>
-  <td>0 🥇</td>
-  <td>191</td>
-  <td>114</td>
- </tr>
- <tr>
-  <td><i>Time</i></td>
-  <td>22ms · 0.2s · 28ms · 88ms</td>
-  <td>2.3s</td>
-  <td>30s<sup>(*)</sup></td>
-  <td>56ms</td>
-  <td>371s<sup>(*)</sup></td>
- </tr>
- <tr><td colspan="7"></td></tr>
- <tr>
-  <td rowspan="5"><b>random50k</b><br><sub>50000<br>addresses<br><br>1171102<br>functions</sub></td>
-  <td><i>FP <sub>addrs</sub></i></td>
-  <td>1 🥇</td>
-  <td>43</td>
+  <td>4</td>
   <td>1</td>
-  <td>693</td>
+  <td>56</td>
   <td>3</td>
+  <td>2</td>
  </tr>
  <tr>
-  <td><i>FN <sub>addrs</sub></i></td>
-  <td>9 🥇</td>
+  <td><i>FN&nbsp;<sub>addr</sub></i></td>
+  <td>0 🥇</td>
   <td>11</td>
+  <td>0 🥇</td>
+  <td>224</td>
+  <td>166</td>
+  <td>6</td>
+ </tr>
+ <tr>
+  <td><i>FP&nbsp;<sub>func</sub></i></td>
+  <td>0 🥇</td>
   <td>10</td>
-  <td>2903</td>
-  <td>4669</td>
- </tr>
- <tr>
-  <td><i>FP <sub>funcs</sub></i></td>
-  <td>3 🥇</td>
-  <td>51</td>
-  <td>3</td>
-  <td>10798</td>
-  <td>29</td>
- </tr>
- <tr>
-  <td><i>FN <sub>funcs</sub></i></td>
-  <td>10 🥇</td>
-  <td>12</td>
+  <td>10</td>
+  <td>616</td>
+  <td>27</td>
   <td>11</td>
-  <td>3538</td>
-  <td>4943</td>
+ </tr>
+ <tr>
+  <td><i>FN&nbsp;<sub>func</sub></i></td>
+  <td>0 🥇</td>
+  <td>145</td>
+  <td>0 🥇</td>
+  <td>821</td>
+  <td>342</td>
+  <td>211</td>
  </tr>
  <tr>
   <td><i>Time</i></td>
-  <td>0.6s · 3.6s · 0.8s · 3.9s</td>
-  <td>30s</td>
-  <td>440s<sup>(*)</sup></td>
-  <td>1.6s</td>
-  <td>8684s<sup>(*)</sup></td>
- </tr>
- <tr><td colspan="7"></td></tr>
- <tr>
-  <td rowspan="5"><b>vyper</b><br><sub>780<br>addresses<br><br>21244<br>functions</sub></td>
-  <td><i>FP <sub>addrs</sub></i></td>
-  <td>0 🥇</td>
-  <td>30</td>
-  <td>0</td>
-  <td>19</td>
-  <td>0</td>
- </tr>
- <tr>
-  <td><i>FN <sub>addrs</sub></i></td>
-  <td>0 🥇</td>
-  <td>780</td>
-  <td>0</td>
-  <td>300</td>
-  <td>780</td>
- </tr>
- <tr>
-  <td><i>FP <sub>funcs</sub></i></td>
-  <td>0 🥇</td>
-  <td>30</td>
-  <td>0</td>
-  <td>19</td>
-  <td>0</td>
- </tr>
- <tr>
-  <td><i>FN <sub>funcs</sub></i></td>
-  <td>0 🥇</td>
-  <td>21244</td>
-  <td>0</td>
-  <td>8273</td>
-  <td>21244</td>
- </tr>
- <tr>
-  <td><i>Time</i></td>
-  <td>10ms · 0.2s · 14ms · 57ms</td>
+  <td>18ms&nbsp;·&nbsp;0.2s&nbsp;·&nbsp;23ms&nbsp;·&nbsp;79ms</td>
   <td>2.0s</td>
-  <td>34s<sup>(*)</sup></td>
-  <td>26ms</td>
-  <td>28s<sup>(*)</sup></td>
+  <td>28s<sup>*</sup></td>
+  <td>86ms</td>
+  <td>111s<sup>*</sup></td>
+  <td>5922s<sup>*</sup></td>
+ </tr>
+ <tr><td colspan="8"></td></tr>
+ <tr>
+  <td rowspan="5"><b>random10k</b><br><sub>solidity<br><br>10000<br>addresses<br><br>223316<br>functions</sub></td>
+  <td><i>FP&nbsp;<sub>addr</sub></i></td>
+  <td>0 🥇</td>
+  <td>19</td>
+  <td>16</td>
+  <td>224</td>
+  <td>7</td>
+  <td>21</td>
+ </tr>
+ <tr>
+  <td><i>FN&nbsp;<sub>addr</sub></i></td>
+  <td>0 🥇</td>
+  <td>44</td>
+  <td>1</td>
+  <td>838</td>
+  <td>819</td>
+  <td>16</td>
+ </tr>
+ <tr>
+  <td><i>FP&nbsp;<sub>func</sub></i></td>
+  <td>0 🥇</td>
+  <td>65</td>
+  <td>112</td>
+  <td>3157</td>
+  <td>260</td>
+  <td>92</td>
+ </tr>
+ <tr>
+  <td><i>FN&nbsp;<sub>func</sub></i></td>
+  <td>0 🥇</td>
+  <td>173</td>
+  <td>7</td>
+  <td>4112</td>
+  <td>1021</td>
+  <td>297</td>
+ </tr>
+ <tr>
+  <td><i>Time</i></td>
+  <td>92ms&nbsp;·&nbsp;0.6s&nbsp;·&nbsp;0.1s&nbsp;·&nbsp;0.5s</td>
+  <td>7.1s</td>
+  <td>80s<sup>*</sup></td>
+  <td>0.4s</td>
+  <td>533s<sup>*</sup></td>
+  <td>22870s<sup>*</sup></td>
+ </tr>
+ <tr><td colspan="8"></td></tr>
+ <tr>
+  <td rowspan="5"><b>coverage1k</b><br><sub>vyper<br><br>1000<br>addresses<br><br>38759<br>functions</sub></td>
+  <td><i>FP&nbsp;<sub>addr</sub></i></td>
+  <td>0 🥇</td>
+  <td>560</td>
+  <td>0 🥇</td>
+  <td>2</td>
+  <td>0 🥇</td>
+  <td>0 🥇</td>
+ </tr>
+ <tr>
+  <td><i>FN&nbsp;<sub>addr</sub></i></td>
+  <td>0 🥇</td>
+  <td>998</td>
+  <td>788</td>
+  <td>525</td>
+  <td>998</td>
+  <td>927</td>
+ </tr>
+ <tr>
+  <td><i>FP&nbsp;<sub>func</sub></i></td>
+  <td>0 🥇</td>
+  <td>560</td>
+  <td>0 🥇</td>
+  <td>5</td>
+  <td>0 🥇</td>
+  <td>0 🥇</td>
+ </tr>
+ <tr>
+  <td><i>FN&nbsp;<sub>func</sub></i></td>
+  <td>0 🥇</td>
+  <td>38759</td>
+  <td>34077</td>
+  <td>16218</td>
+  <td>38759</td>
+  <td>37858</td>
+ </tr>
+ <tr>
+  <td><i>Time</i></td>
+  <td>70ms&nbsp;·&nbsp;0.3s&nbsp;·&nbsp;75ms&nbsp;·&nbsp;0.2s</td>
+  <td>1.9s</td>
+  <td>5.4s<sup>*</sup></td>
+  <td>67ms</td>
+  <td>12s<sup>*</sup></td>
+  <td>1195s<sup>*</sup></td>
  </tr>
 </table>
 
 ### function arguments
-<i>Errors</i> - when at least 1 argument is incorrect: `(uint256,string)` ≠ `(uint256,bytes)`
+<i>Errors</i> - when at least 1 inferred argument is incorrect: `(uint256,string)` ≠ `(uint256,bytes)`
 
 <table>
  <tr>
   <td>Dataset</td>
   <td></td>
-  <td><b><i>evmole</i></b> <a href="benchmark/providers/evmole-rs/"><b><i>rs</i></b></a> · <a href="benchmark/providers/evmole-js/"><b><i>js</i></b></a> · <a href="benchmark/providers/evmole-py/"><b><i>py</i></b></a> · <a href="benchmark/providers/evmole-go/"><b><i>go</i></b></a></td>
-  <td><a href="benchmark/providers/heimdall-rs/"><b><i>heimdall</i></b></a></td>
+  <td><i>evmole</i> <a href="benchmark/providers/evmole-rs/"><i>rs</i></a> · <a href="benchmark/providers/evmole-js/"><i>js</i></a> · <a href="benchmark/providers/evmole-py/"><i>py</i></a> · <a href="benchmark/providers/evmole-go/"><i>go</i></a></td>
+  <td><a href="benchmark/providers/heimdall-rs/"><i>heimdall</i></a></td>
  </tr>
  <tr>
-  <td rowspan="2"><b>largest1k</b><br><sub>24427<br>functions</sub></td>
+  <td rowspan="2"><b>coverage2k</b><br><sub>solidity<br><br>45650<br>functions</sub></td>
   <td><i>Errors</i></td>
-  <td>14.0% 🥇<br><sub>3410</sub></td>
-  <td>31.1%<br><sub>7603</sub></td>
+  <td>8.4% 🥇<br><sub>3820</sub></td>
+  <td>23.3%<br><sub>10643</sub></td>
  </tr>
  <tr>
   <td><i>Time</i></td>
-  <td>0.6s · 1.3s · 0.7s · 1.7s</td>
-  <td>370s<sup>(*)</sup></td>
+  <td>0.6s&nbsp;·&nbsp;1.5s&nbsp;·&nbsp;0.8s&nbsp;·&nbsp;1.8s</td>
+  <td>111s<sup>*</sup></td>
  </tr>
  <tr><td colspan="4"></td></tr>
  <tr>
-  <td rowspan="2"><b>random50k</b><br><sub>1171102<br>functions</sub></td>
+  <td rowspan="2"><b>random10k</b><br><sub>solidity<br><br>223316<br>functions</sub></td>
   <td><i>Errors</i></td>
-  <td>4.5% 🥇<br><sub>52664</sub></td>
-  <td>19.4%<br><sub>227077</sub></td>
+  <td>6.8% 🥇<br><sub>15076</sub></td>
+  <td>21.4%<br><sub>47878</sub></td>
  </tr>
  <tr>
   <td><i>Time</i></td>
-  <td>16s · 32s · 22s · 44s</td>
-  <td>8579s<sup>(*)</sup></td>
+  <td>3.0s&nbsp;·&nbsp;6.0s&nbsp;·&nbsp;3.6s&nbsp;·&nbsp;8.5s</td>
+  <td>511s<sup>*</sup></td>
  </tr>
  <tr><td colspan="4"></td></tr>
  <tr>
-  <td rowspan="2"><b>vyper</b><br><sub>21244<br>functions</sub></td>
+  <td rowspan="2"><b>coverage1k</b><br><sub>vyper<br><br>38759<br>functions</sub></td>
   <td><i>Errors</i></td>
-  <td>46.7% 🥇<br><sub>9914</sub></td>
-  <td>100.0%<br><sub>21244</sub></td>
+  <td>7.4% 🥇<br><sub>2873</sub></td>
+  <td>100.0%<br><sub>38759</sub></td>
  </tr>
  <tr>
   <td><i>Time</i></td>
-  <td>0.5s · 1.1s · 0.6s · 2.4s</td>
-  <td>29s<sup>(*)</sup></td>
+  <td>0.4s&nbsp;·&nbsp;0.9s&nbsp;·&nbsp;0.5s&nbsp;·&nbsp;1.2s</td>
+  <td>12s<sup>*</sup></td>
  </tr>
 </table>
 
@@ -375,78 +395,78 @@ limitations, and privacy details.
  <tr>
   <td>Dataset</td>
   <td></td>
-  <td><b><i>evmole</i></b> <a href="benchmark/providers/evmole-rs/"><b><i>rs</i></b></a> · <a href="benchmark/providers/evmole-js/"><b><i>js</i></b></a> · <a href="benchmark/providers/evmole-py/"><b><i>py</i></b></a> · <a href="benchmark/providers/evmole-go/"><b><i>go</i></b></a></td>
-  <td><a href="benchmark/providers/whatsabi/"><b><i>whatsabi</i></b></a></td>
-  <td><a href="benchmark/providers/sevm/"><b><i>sevm</i></b></a></td>
-  <td><a href="benchmark/providers/heimdall-rs/"><b><i>heimdall</i></b></a></td>
+  <td><i>evmole</i> <a href="benchmark/providers/evmole-rs/"><i>rs</i></a> · <a href="benchmark/providers/evmole-js/"><i>js</i></a> · <a href="benchmark/providers/evmole-py/"><i>py</i></a> · <a href="benchmark/providers/evmole-go/"><i>go</i></a></td>
+  <td><a href="benchmark/providers/whatsabi/"><i>whatsabi</i></a></td>
+  <td><a href="benchmark/providers/sevm/"><i>sevm</i></a></td>
+  <td><a href="benchmark/providers/heimdall-rs/"><i>heimdall</i></a></td>
  </tr>
  <tr>
-  <td rowspan="3"><b>largest1k</b><br><sub>24427<br>functions</sub></td>
+  <td rowspan="3"><b>coverage2k</b><br><sub>solidity<br><br>45647<br>functions</sub></td>
   <td><i>Errors</i></td>
-  <td>0.0% 🥇<br><sub>0</sub></td>
-  <td>68.1%<br><sub>16623</sub></td>
-  <td>2.1%<br><sub>501</sub></td>
-  <td>25.7%<br><sub>6268</sub></td>
+  <td>0.0% 🥇<br><sub>18</sub></td>
+  <td>52.2%<br><sub>23810</sub></td>
+  <td>11.2%<br><sub>5133</sub></td>
+  <td>19.6%<br><sub>8951</sub></td>
  </tr>
  <tr>
-  <td><i>Errors strict</i></td>
-  <td>13.3% 🥇<br><sub>3243</sub></td>
-  <td>79.4%<br><sub>19393</sub></td>
-  <td>59.0%<br><sub>14417</sub></td>
-  <td>54.8%<br><sub>13386</sub></td>
+  <td><i>Errors&nbsp;strict</i></td>
+  <td>9.0% 🥇<br><sub>4107</sub></td>
+  <td>70.9%<br><sub>32346</sub></td>
+  <td>62.3%<br><sub>28429</sub></td>
+  <td>41.3%<br><sub>18835</sub></td>
  </tr>
  <tr>
   <td><i>Time</i></td>
-  <td>11s · 12s · 10s · 23s</td>
-  <td>2.5s</td>
-  <td>27s<sup>(*)</sup></td>
-  <td>371s<sup>(*)</sup></td>
+  <td>7.4s&nbsp;·&nbsp;7.6s&nbsp;·&nbsp;7.0s&nbsp;·&nbsp;14s</td>
+  <td>3.1s</td>
+  <td>29s<sup>*</sup></td>
+  <td>112s<sup>*</sup></td>
  </tr>
  <tr><td colspan="6"></td></tr>
  <tr>
-  <td rowspan="3"><b>random50k</b><br><sub>1160861<br>functions</sub></td>
+  <td rowspan="3"><b>random10k</b><br><sub>solidity<br><br>223273<br>functions</sub></td>
   <td><i>Errors</i></td>
-  <td>0.0% 🥇<br><sub>44</sub></td>
-  <td>30.2%<br><sub>351060</sub></td>
-  <td>0.3%<br><sub>3370</sub></td>
-  <td>11.5%<br><sub>133471</sub></td>
+  <td>0.0% 🥇<br><sub>39</sub></td>
+  <td>48.8%<br><sub>108928</sub></td>
+  <td>9.3%<br><sub>20713</sub></td>
+  <td>18.6%<br><sub>41507</sub></td>
  </tr>
  <tr>
-  <td><i>Errors strict</i></td>
-  <td>5.7% 🥇<br><sub>65599</sub></td>
-  <td>58.2%<br><sub>675111</sub></td>
-  <td>55.7%<br><sub>646831</sub></td>
-  <td>27.6%<br><sub>320264</sub></td>
+  <td><i>Errors&nbsp;strict</i></td>
+  <td>8.9% 🥇<br><sub>19940</sub></td>
+  <td>69.9%<br><sub>156081</sub></td>
+  <td>60.9%<br><sub>136069</sub></td>
+  <td>40.1%<br><sub>89519</sub></td>
  </tr>
  <tr>
   <td><i>Time</i></td>
-  <td>222s · 238s · 217s · 427s</td>
-  <td>51s</td>
-  <td>2261s<sup>(*)</sup></td>
-  <td>8334s<sup>(*)</sup></td>
+  <td>35s&nbsp;·&nbsp;34s&nbsp;·&nbsp;33s&nbsp;·&nbsp;67s</td>
+  <td>12s</td>
+  <td>81s<sup>*</sup></td>
+  <td>512s<sup>*</sup></td>
  </tr>
  <tr><td colspan="6"></td></tr>
  <tr>
-  <td rowspan="3"><b>vyper</b><br><sub>21166<br>functions</sub></td>
+  <td rowspan="3"><b>coverage1k</b><br><sub>vyper<br><br>38278<br>functions</sub></td>
   <td><i>Errors</i></td>
-  <td>0.5% 🥇<br><sub>110</sub></td>
-  <td>100.0%<br><sub>21166</sub></td>
-  <td>76.3%<br><sub>16150</sub></td>
-  <td>100.0%<br><sub>21166</sub></td>
+  <td>0.1% 🥇<br><sub>34</sub></td>
+  <td>100.0%<br><sub>38278</sub></td>
+  <td>96.2%<br><sub>36814</sub></td>
+  <td>100.0%<br><sub>38278</sub></td>
  </tr>
  <tr>
-  <td><i>Errors strict</i></td>
-  <td>3.9% 🥇<br><sub>825</sub></td>
-  <td>100.0%<br><sub>21166</sub></td>
-  <td>90.2%<br><sub>19092</sub></td>
-  <td>100.0%<br><sub>21166</sub></td>
+  <td><i>Errors&nbsp;strict</i></td>
+  <td>1.2% 🥇<br><sub>441</sub></td>
+  <td>100.0%<br><sub>38278</sub></td>
+  <td>98.4%<br><sub>37650</sub></td>
+  <td>100.0%<br><sub>38278</sub></td>
  </tr>
  <tr>
   <td><i>Time</i></td>
-  <td>10s · 11s · 9.9s · 22s</td>
-  <td>1.8s</td>
-  <td>35s<sup>(*)</sup></td>
-  <td>29s<sup>(*)</sup></td>
+  <td>34s&nbsp;·&nbsp;31s&nbsp;·&nbsp;36s&nbsp;·&nbsp;71s</td>
+  <td>2.0s</td>
+  <td>5.5s<sup>*</sup></td>
+  <td>12s<sup>*</sup></td>
  </tr>
 </table>
 
@@ -457,51 +477,51 @@ limitations, and privacy details.
 <table>
  <tr>
   <td></td>
-  <td><b><i>evmole</i></b> <a href="benchmark/providers/evmole-rs/"><b><i>rs</i></b></a> · <a href="benchmark/providers/evmole-js/"><b><i>js</i></b></a> · <a href="benchmark/providers/evmole-py/"><b><i>py</i></b></a> · <a href="benchmark/providers/evmole-go/"><b><i>go</i></b></a></td>
-  <td><a href="benchmark/providers/ethersolve"><b><i>ethersolve</i></b></a></td>
-  <td><a href="benchmark/providers/evm-cfg"><b><i>evm-cfg</i></b></a></td>
-  <td><a href="benchmark/providers/sevm"><b><i>sevm</i></b></a></td>
-  <td><a href="benchmark/providers/heimdall-rs"><b><i>heimdall-rs</i></b></a></td>
-  <td><a href="benchmark/providers/evm-cfg-builder"><b><i>evm-cfg-builder</i></b></a></td>
+  <td><i>evmole</i> <a href="benchmark/providers/evmole-rs/"><i>rs</i></a> · <a href="benchmark/providers/evmole-js/"><i>js</i></a> · <a href="benchmark/providers/evmole-py/"><i>py</i></a> · <a href="benchmark/providers/evmole-go/"><i>go</i></a></td>
+  <td><a href="benchmark/providers/ethersolve"><i>ethersolve</i></a></td>
+  <td><a href="benchmark/providers/evm-cfg"><i>evm-cfg</i></a></td>
+  <td><a href="benchmark/providers/sevm"><i>sevm</i></a></td>
+  <td><a href="benchmark/providers/heimdall-rs"><i>heimdall-rs</i></a></td>
+  <td><a href="benchmark/providers/evm-cfg-builder"><i>evm-cfg-builder</i></a></td>
  </tr>
  <tr>
-  <td><i>Basic Blocks</i></td>
-  <td>97.2% 🥇<br><sub>663214</sub></td>
-  <td>93.8%<br><sub>640383</sub></td>
-  <td>63.0%<br><sub>430011</sub></td>
-  <td>41.4%<br><sub>282599</sub></td>
-  <td>31.9%<br><sub>217924</sub></td>
-  <td>21.7%<br><sub>148166</sub></td>
+  <td><i>Basic&nbsp;Blocks</i></td>
+  <td>92.8% 🥇<br><sub>483212</sub></td>
+  <td>52.5%<br><sub>273518</sub></td>
+  <td>58.6%<br><sub>305248</sub></td>
+  <td>37.3%<br><sub>194368</sub></td>
+  <td>32.6%<br><sub>169980</sub></td>
+  <td>14.5%<br><sub>75383</sub></td>
  </tr>
  <tr>
-  <td><i>False Negatives</i></td>
-  <td>2.8% 🥇<br><sub>19227</sub></td>
-  <td>6.2%<br><sub>42058</sub></td>
-  <td>37.0%<br><sub>252430</sub></td>
-  <td>58.6%<br><sub>399842</sub></td>
-  <td>68.1%<br><sub>464517</sub></td>
-  <td>78.3%<br><sub>534275</sub></td>
+  <td><i>False&nbsp;Negatives</i></td>
+  <td>7.2% 🥇<br><sub>37496</sub></td>
+  <td>47.5%<br><sub>247190</sub></td>
+  <td>41.4%<br><sub>215460</sub></td>
+  <td>62.7%<br><sub>326340</sub></td>
+  <td>67.4%<br><sub>350728</sub></td>
+  <td>85.5%<br><sub>445325</sub></td>
  </tr>
  <tr>
   <td><i>Time</i></td>
-  <td>16s · 21s · 13s · 40s</td>
-  <td>643s</td>
-  <td>49s</td>
-  <td>28s</td>
-  <td>206s</td>
-  <td>158s</td>
+  <td>13s&nbsp;·&nbsp;24s&nbsp;·&nbsp;11s&nbsp;·&nbsp;47s</td>
+  <td>888s</td>
+  <td>36s</td>
+  <td>9.8s</td>
+  <td>20s</td>
+  <td>359s</td>
  </tr>
 </table>
 
-dataset largest1k, 1000 contracts, 682,441 blocks
+dataset flow-challenge500, 500 contracts, 520,708 blocks
 
 ### notes
 
 See [benchmark/README.md](./benchmark/) for the methodology and commands to reproduce these results
 
-<i>versions: evmole v0.9.0; <a href="https://github.com/shazow/whatsabi">whatsabi</a> v0.25.0; <a href="https://github.com/acuarica/evm">sevm</a> v0.7.4; <a href="https://github.com/g00dv1n/evm-hound-rs">evm-hound-rs</a> v0.1.4; <a href="https://github.com/Jon-Becker/heimdall-rs">heimdall-rs</a> v0.8.6</i>
+<i>versions: evmole v0.9.5; <a href="https://github.com/shazow/whatsabi">whatsabi</a> v0.25.0; <a href="https://github.com/acuarica/evm">sevm</a> v0.7.4; <a href="https://github.com/g00dv1n/evm-hound-rs">evm-hound-rs</a> v0.1.4; <a href="https://github.com/Jon-Becker/heimdall-rs">heimdall-rs</a> v0.9.3; <a href="https://github.com/nevillegrech/gigahorse-toolchain/tree/1b06cef82f0a29790e87f576eba6d6d793170d70">gigahorse</a> commit 1b06cef</i>
 
-<sup>(*)</sup>: <b>sevm</b> and <b>heimdall-rs</b> are full decompilers, not limited to extracting function selectors
+<sup>*</sup>: <b>sevm</b>, <b>heimdall-rs</b>, and <b>gigahorse</b> are full decompilers, not limited to extracting function selectors
 
 ## How it works
 
