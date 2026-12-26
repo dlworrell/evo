@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(digest C)
+set(CMAKE_C_COMPILER_WORKS 1)
+add_executable(digest main.c digest.c)
+target_compile_options(digest PRIVATE -std=c17 -O2)

@@ -89,6 +89,14 @@ static const char *const test_transformation_identities[TEST_TARGET_COUNT] = {
     "catalyst.evo.c.double-negation-condition",
     "catalyst.evo.c.unsigned-multiply-to-shift"};
 
+static const char *const test_capability_identities[] = {
+    "catalyst.evo.c.assignment-to-compound",
+    "catalyst.evo.c.constant-table-to-static",
+    "catalyst.evo.c.double-negation-condition",
+    "catalyst.evo.c.unsigned-multiply-to-shift"};
+#define TEST_CAPABILITY_COUNT \
+    (sizeof(test_capability_identities) / sizeof(test_capability_identities[0]))
+
 static const evo_project_recipe_parameter_value_t test_assignment_parameters[] = {
     {"operator", EVO_PROJECT_RECIPE_PARAMETER_CHOICE, 0, false, "add"}};
 static const evo_project_recipe_parameter_value_t test_condition_parameters[] = {
@@ -949,8 +957,8 @@ static void test_registry_projection(test_fixture_t *fixture)
                 EVO_PROJECT_TRANSFORMATION_REGISTRY_SCHEMA_VERSION &&
             fixture->registry.recipe_catalogue != NULL &&
             fixture->registry.recipe_catalogue->entry_count ==
-                TEST_TARGET_COUNT &&
-            fixture->registry.capability_count == TEST_TARGET_COUNT &&
+                TEST_CAPABILITY_COUNT &&
+            fixture->registry.capability_count == TEST_CAPABILITY_COUNT &&
             fixture->registry.canonical_json != NULL &&
             fixture->registry.canonical_json_size ==
                 strlen(fixture->registry.canonical_json) &&
@@ -982,12 +990,12 @@ static void test_registry_projection(test_fixture_t *fixture)
             fixture->registry.canonical_json,
             fixture->registry.canonical_json_size),
         "canonical catalogue JSON exactly matches the retained golden");
-    for (index = 0U; index < TEST_TARGET_COUNT; index += 1U) {
+    for (index = 0U; index < TEST_CAPABILITY_COUNT; index += 1U) {
         const evo_project_transformation_capability_t *capability =
             &fixture->registry.capabilities[index];
 
         test_check(
-            strcmp(capability->identity, test_transformation_identities[index]) ==
+            strcmp(capability->identity, test_capability_identities[index]) ==
                     0 &&
                 capability->implementation_version == 1U &&
                 capability->provider_contract_version ==
@@ -1046,7 +1054,7 @@ static void test_application_contract(
             strcmp(
                 application->catalogue_identity,
                 fixture->registry.recipe_catalogue->identity) == 0 &&
-            application->catalogue_version == 1U &&
+            application->catalogue_version == 2U &&
             strcmp(
                 application->record_identity,
                 test_record_identities[target_index]) == 0 &&
@@ -1059,7 +1067,7 @@ static void test_application_contract(
         test_check(
             strcmp(
                 application->application_fingerprint,
-                "fnv1a64-v1:038db04907776b14") == 0 &&
+                "fnv1a64-v1:63378b83eb3b3efc") == 0 &&
                 test_matches_golden(
                     "tests/fixtures/project-transformation/"
                     "application-golden-v1.json",

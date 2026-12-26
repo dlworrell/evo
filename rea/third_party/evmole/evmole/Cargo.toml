@@ -1,24 +1,23 @@
 [package]
 name = "evmole"
-version = "0.9.3"
+version = "0.10.1"
 edition = "2024"
-description = "Extracts function selectors and arguments from EVM bytecode"
+description = "Analyzes deployed EVM bytecode: extracts function selectors and CBOR metadata; infers argument types, state mutability, storage layouts, control flow, and proxy implementation sources."
+keywords = ["evm", "ethereum", "bytecode", "abi", "static-analysis"]
 authors = ["Maxim Andreev <andreevmaxim@gmail.com>"]
 license = "MIT"
-readme = "README.md"
+homepage = "https://evmole.xyz/"
 repository = "https://github.com/cdump/evmole"
-exclude = ["/javascript", "/python", "/benchmark", "/.github"]
+exclude = ["/javascript", "/python", "/benchmark", "/.github", "/agent", "/go"]
 
 [dependencies]
-alloy-primitives = { version = "1", default-features = false, features = [
-    "std",
-    "map-foldhash",
-] }
+alloy-primitives = { version = "1", default-features = false, features = ["std"] }
 alloy-dyn-abi = { version = "1", default-features = false }
+foldhash = "0.2"
 indexmap = "2.12"
 minicbor = { version = "2.2", default-features = false, features = ["alloc"] }
 
-pyo3 = { version = "0.29", features = ["extension-module"], optional = true }
+pyo3 = { version = "0.29", optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
 serde-wasm-bindgen = { version = "0.6", optional = true }
 serde = { version = "1.0", features = ["derive"], optional = true }
@@ -30,18 +29,6 @@ python = ["dep:pyo3"]
 javascript = ["dep:wasm-bindgen", "dep:serde-wasm-bindgen", "serde"]
 wasm = ["serde", "dep:serde_json"]
 
-# for dev
-trace_selectors = []
-trace_arguments = []
-trace_mutability = []
-trace_storage = []
-trace = [
-    "trace_selectors",
-    "trace_arguments",
-    "trace_mutability",
-    "trace_storage",
-]
-
 [lib]
 crate-type = ["cdylib", "lib"]
 
@@ -52,6 +39,3 @@ codegen-units = 1
 
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = ["-O", "--enable-bulk-memory"]
-
-[lints.clippy]
-collapsible_match = "allow" # since 1.95 got false-positives in our codebase

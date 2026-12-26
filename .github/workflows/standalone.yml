@@ -96,6 +96,8 @@ jobs:
           find "$RUNNER_TEMP/evo-relocated" -type f | sort
       - name: Exercise installed commands with real providers and no skips
         run: python3 tests/test_standalone_cli.py --prefix "$RUNNER_TEMP/evo-relocated" --require-providers
+      - name: Evolve, replay and report real C projects with the installed command
+        run: python3 tests/test_standalone_evolution.py --prefix "$RUNNER_TEMP/evo-relocated"
       - name: Package and verify the extracted executable
         env:
           PACKAGE_COMPILER: ${{ matrix.frontend == 'cmake-clang' && 'clang-18' || 'gcc-13' }}

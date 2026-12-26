@@ -1086,6 +1086,65 @@ static void test_orchestrated_failure_is_atomic(test_fixture_t *fixture)
     evo_project_search_orchestration_trace_destroy(&trace);
 }
 
+static void test_eligibility_narrows_search(test_fixture_t *fixture)
+{
+    static const evo_project_optimization_record_t eligible[] = {
+        {"eligible-a",
+         EVO_PROJECT_ELIGIBILITY_PASS_NAME,
+         "function-a",
+         "location-a",
+         "transform-b@2 limit=5 strategy=balanced",
+         EVO_PROJECT_OPTIMIZATION_MISSED},
+        {"eligible-b",
+         EVO_PROJECT_ELIGIBILITY_PASS_NAME,
+         "function-a",
+         "location-b",
+         "transform-a@1",
+         EVO_PROJECT_OPTIMIZATION_MISSED}};
+    const evo_project_analysis_owner_t saved_owner = fixture->analysis_owner;
+    const evo_project_analysis_t saved_view = fixture->analysis;
+    test_provider_context_t provider = {0};
+    const evo_project_search_config_t config =
+        test_search_config(fixture, &provider);
+    bool saw_hints = false;
+    uint64_t selector;
+
+    fixture->analysis_owner.optimization_records =
+        (evo_project_optimization_record_t *)eligible;
+    fixture->analysis.optimization_records =
+        fixture->analysis_owner.optimization_records;
+    for (selector = 0U; selector < UINT64_C(32); selector += 1U) {
+        evo_project_recipe_t recipe = {0};
+        size_t index;
+
+        test_check(
+            evo_search_initialize_recipe(&config, selector, &recipe) ==
+                EVO_PROJECT_RECIPE_SUCCESS,
+            "eligible recipe initializes");
+        for (index = 0U; index < recipe.record_count; index += 1U) {
+            const evo_project_recipe_record_t *record = &recipe.records[index];
+            const bool target_a =
+                strcmp(record->target.location_identity, "location-a") == 0;
+
+            test_check(
+                strcmp(
+                    record->transformation_identity,
+                    target_a ? "transform-b" : "transform-a") == 0,
+                "eligibility records exclude inapplicable transformations");
+            if (target_a && record->parameter_count == 3U) {
+                saw_hints = record->parameters[1].integer_value == 5 &&
+                            strcmp(
+                                record->parameters[2].choice_value,
+                                "balanced") == 0;
+            }
+        }
+        evo_project_recipe_destroy(&recipe);
+    }
+    test_check(saw_hints, "eligibility hints seed typed parameters");
+    fixture->analysis_owner = saved_owner;
+    fixture->analysis = saved_view;
+}
+
 int main(void)
 {
     test_fixture_t fixture = {0};
@@ -1093,6 +1152,7 @@ int main(void)
     test_check(test_fixture_prepare(&fixture), "prepare structured search fixture");
     if (test_failures == 0) {
         test_structured_operators(&fixture);
+        test_eligibility_narrows_search(&fixture);
         test_search_replay_and_improvement(&fixture);
         test_exact_tie_is_stable(&fixture);
         test_orchestrated_search_equivalence(&fixture);

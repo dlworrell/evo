@@ -35,7 +35,7 @@ python3 tools/rea_recovery/evo_rea_build.py vault open   VAULT_DIR --identity ~/
   - the vault tool, and which vaults someone can actually open.
 
   Missing EVO source, C compiler, CMake, Node.js, npm, REA source or destination blocks `build`.
-- **`ui`** runs the installed `evo` CLI, REA's CLI, or REA's stdio MCP server, using the layout `build` records in `evo-rea.json`. The runner refuses `rea setup`, `rea update` and `rea uninstall`, because they write agent configuration or install.
+- **`ui`** runs the installed `evo` CLI, REA's CLI, or REA's stdio MCP server, using the layout `build` records in `evo-rea.json`. The runner refuses `rea setup`, `rea update`, `rea uninstall`, `rea mcp add`, `rea mcp remove`, and `rea config` with `--set` or `--unset`, because they write agent configuration or user settings, or install.
 - **Vaults, modelled on Termius.** `vaults.json` (schema `evo.rea-vaults.v2`) holds the named vaults: `personal-donovan`, `team` and the custom `evo-rea-sources`.
 - **People, by sshid.** Each person is listed once under `people`, keyed by their sshid.io username, with their public keys. `vault person add USER sshid` fetches the key from sshid.io and shows its fingerprint. Confirm the fingerprint with the person, then rerun with `--yes`.
 - **Grants, per vault.** `vault grant VAULT USER --role view|edit` gives one person access to one vault. **view** means they can open it; **edit** means they may also change members and re-seal, enforced by PR review. `vault access USER` shows exactly which vaults a person has.

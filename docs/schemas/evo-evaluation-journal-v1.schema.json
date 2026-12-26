@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catalyst.example/schemas/evo-evaluation-journal-v1.schema.json",
+  "title": "Catalyst EVO Evaluation Journal v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_version",
+    "baseline_fingerprint",
+    "analysis_fingerprint",
+    "evaluations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "catalyst.evo.evaluation-journal.v1"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "baseline_fingerprint": {
+      "type": "string",
+      "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+    },
+    "analysis_fingerprint": {
+      "type": "string",
+      "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+    },
+    "evaluations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ordinal",
+          "recipe_fingerprint",
+          "measured",
+          "reason",
+          "candidate_fingerprint",
+          "assurance_fingerprint",
+          "measurement_fingerprint",
+          "fitness"
+        ],
+        "properties": {
+          "ordinal": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "recipe_fingerprint": {
+            "type": "string",
+            "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+          },
+          "measured": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "candidate_fingerprint": {
+            "type": "string"
+          },
+          "assurance_fingerprint": {
+            "type": "string"
+          },
+          "measurement_fingerprint": {
+            "type": "string"
+          },
+          "fitness": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "correctness",
+              "performance",
+              "memory_use",
+              "reliability",
+              "maintainability",
+              "constraint_penalty",
+              "total"
+            ],
+            "properties": {
+              "correctness": {
+                "type": "string",
+                "minLength": 1
+              },
+              "performance": {
+                "type": "string",
+                "minLength": 1
+              },
+              "memory_use": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reliability": {
+                "type": "string",
+                "minLength": 1
+              },
+              "maintainability": {
+                "type": "string",
+                "minLength": 1
+              },
+              "constraint_penalty": {
+                "type": "string",
+                "minLength": 1
+              },
+              "total": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

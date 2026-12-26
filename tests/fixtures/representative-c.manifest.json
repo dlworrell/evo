@@ -1,0 +1,103 @@
+{
+  "schema": "catalyst.evo-project-manifest.v1",
+  "manifest_id": "fpgatools-wire-lookup-v1",
+  "source": {
+    "declared_identity": "fpgatools-201212-wire-lookup",
+    "permitted_roots": [
+      "CMakeLists.txt",
+      "UNLICENSE",
+      "compile_commands.json",
+      "helper.h",
+      "model.h",
+      "parts.h",
+      "wire_lookup.c",
+      "wire_pins.c"
+    ],
+    "compilation_database": "compile_commands.json",
+    "generated_source_policy": "reject"
+  },
+  "build": {
+    "frontend": "cmake",
+    "configure": [
+      "cmake",
+      "-S",
+      ".",
+      "-B",
+      "build"
+    ],
+    "compile": [
+      "cmake",
+      "--build",
+      "build",
+      "--parallel",
+      "1"
+    ],
+    "correctness": [
+      "build/wire_lookup"
+    ],
+    "benchmark": [
+      "build/wire_lookup",
+      "40000"
+    ],
+    "benchmark_required": true
+  },
+  "target": {
+    "language": "c17",
+    "platforms": [
+      "host-c17"
+    ]
+  },
+  "dependencies": [
+    {
+      "name": "c-runtime",
+      "identity": "iso-c17"
+    }
+  ],
+  "toolchains": [
+    {
+      "name": "c-compiler",
+      "identity": "host-gcc"
+    }
+  ],
+  "environment": [
+    {
+      "name": "LANG",
+      "value": "C"
+    },
+    {
+      "name": "LC_ALL",
+      "value": "C"
+    }
+  ],
+  "workloads": [
+    "macc-output-lookups"
+  ],
+  "constraints": [
+    "immutable-input",
+    "no-network"
+  ],
+  "search": {
+    "seed": 17,
+    "population": 8,
+    "generations": 3,
+    "workers": 1
+  },
+  "budgets": {
+    "max_files": 32,
+    "max_file_bytes": 262144,
+    "max_total_bytes": 1048576,
+    "max_path_bytes": 512,
+    "max_compilation_database_bytes": 65536,
+    "max_command_output_bytes": 67108864,
+    "max_evidence_bytes": 4194304,
+    "command_timeout_ms": 30000,
+    "max_memory_bytes": 2147483648,
+    "max_processes": 32,
+    "max_storage_bytes": 33554432,
+    "network_access": false
+  },
+  "artifacts": {
+    "retention": "baseline-only",
+    "cleanup": "remove-derived-workspace"
+  }
+}

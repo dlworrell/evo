@@ -82,4 +82,13 @@ evo_project_candidate_status_t evo_candidate_apply_edits(
     unsigned char **candidate_bytes,
     size_t *candidate_size);
 
+/* Append one unified-diff file section with three lines of context. */
+bool evo_candidate_append_file_patch(
+    evo_candidate_buffer_t *patch,
+    const char *path,
+    const unsigned char *before,
+    size_t before_size,
+    const unsigned char *after,
+    size_t after_size);
+
 #endif

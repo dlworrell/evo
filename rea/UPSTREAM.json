@@ -1,11 +1,11 @@
 {
   "schema": "evo.rea-upstream.v1",
   "repository": "https://github.com/morluto/rea",
-  "commit": "99db80a13e369885e7de99417475c25380446081",
-  "commit_date": "2026-11-07T11:52:39+08:00",
-  "retrieved_at": "2026-11-07T04:15:37+00:00",
-  "tree_sha256": "8e0d070b0e77958118c808729e437ef2721f0bc6831f8b0ada0142dde2c1bd69",
-  "file_count": 7519,
+  "commit": "b945c9c83362fc49e12082378d09f77b2a386544",
+  "commit_date": "2026-12-16T21:48:49+08:00",
+  "retrieved_at": "2026-12-26T13:16:04+00:00",
+  "tree_sha256": "bb0aa61b25c44154807a8b9df49cccab09c11e5adc05eff520b7bbea911285cf",
+  "file_count": 10845,
   "license_files": [
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
@@ -19,16 +19,18 @@
     "licenses/README.md",
     "licenses/cfworker-MIT.txt",
     "licenses/dotnet-runtime-MIT.txt",
-    "licenses/frida-17.23.2-COPYING.txt",
-    "licenses/ghidra-12.1.4-DISCLAIMER.txt",
-    "licenses/ghidra-12.1.4-LICENSE.txt",
-    "licenses/ghidra-12.1.4-NOTICE.txt",
+    "licenses/dotnet-wpf-MIT.txt",
+    "licenses/frida-17.31.1-COPYING.txt",
+    "licenses/ghidra-12.2-DISCLAIMER.txt",
+    "licenses/ghidra-12.2-LICENSE.txt",
+    "licenses/ghidra-12.2-NOTICE.txt",
     "licenses/microsoft-uf2-MIT.txt",
+    "licenses/napi-rs-MIT.txt",
     "licenses/nativeaot-parser-MIT.txt",
     "licenses/npm-dependencies.txt",
     "licenses/npm-runtime-notices.txt",
     "licenses/pefile-2024.8.26-LICENSE.txt",
-    "licenses/protobuf-es-v2.16.0-LICENSE.txt",
+    "licenses/protobuf-es-v2.17.0-LICENSE.txt",
     "licenses/upstream-sources.json",
     "licenses/xterm-MIT.txt"
   ],
@@ -52,9 +54,9 @@
     {
       "path": "third_party/jadx-headless-mcp",
       "repository": "https://github.com/1013503897/jadx-headless-mcp.git",
-      "commit": "5844800a486d2248fa949b74c9896285f5b54de2",
-      "tree_sha256": "986aeaafb6d1b0d40fdae65a769daab00dd8da342e887c2d2ea94ff37597ea54",
-      "file_count": 50,
+      "commit": "2b2a560e8035169f75e3c4f1695e773f9c0eebd0",
+      "tree_sha256": "e150388c8ada95dc73fe009bfa70b6c801e405338ea55b649069102368bb7d47",
+      "file_count": 59,
       "license_files": ["LICENSE"]
     },
     {
@@ -300,25 +302,25 @@
     {
       "path": "third_party/evmole/evmole",
       "repository": "https://github.com/cdump/evmole.git",
-      "release": "0.9.3",
-      "commit": "0409707c2efef11a9043f9b4505cad5719054a7e",
+      "release": "0.10.1",
+      "commit": "763f2984f6be5ea33636336e804022c75318a260",
       "pin_source": "third_party/evmole/README.md",
-      "tree_sha256": "e55315133bc9e6ba37c2135479ff266af110062945ea29a5d712128504ff1fce",
-      "file_count": 135,
+      "tree_sha256": "610d511148c465fbca204f99cc3c5ccdb6bd5cd75ca635114894fcfdd0bbd1a0",
+      "file_count": 145,
       "license_files": ["LICENSE"],
       "submodules": [
         {
           "path": "benchmark/datasets",
-          "commit": "65fe45409ffa8e5c4b74c5a0620b30c896f09df9",
+          "commit": "190980355068910cb630029530865acbd3e422f0",
           "url": "https://github.com/cdump/evmole-datasets.git",
           "vendored": false
         }
       ],
       "excluded": {
         "patterns": ["benchmark"],
-        "count": 46,
-        "bytes": 326400,
-        "reason": "Deliberately excluded: the benchmark harness that compares EVMole with other tools (their adapters and Cargo lockfiles) and needs the evmole-datasets submodule; it is not part of building or testing EVMole. To get them, clone https://github.com/cdump/evmole.git at 0409707c2efef11a9043f9b4505cad5719054a7e and copy the files matching patterns into rea/third_party/evmole/evmole."
+        "count": 49,
+        "bytes": 347417,
+        "reason": "Deliberately excluded: the benchmark harness that compares EVMole with other tools (their adapters and Cargo lockfiles) and needs the evmole-datasets submodule; it is not part of building or testing EVMole. To get them, clone https://github.com/cdump/evmole.git at 763f2984f6be5ea33636336e804022c75318a260 and copy the files matching patterns into rea/third_party/evmole/evmole."
       }
     },
     {
@@ -578,11 +580,11 @@
     {
       "path": "third_party/web-network-captures/mitmproxy",
       "repository": "https://github.com/mitmproxy/mitmproxy.git",
-      "release": "v12.2.3",
-      "commit": "6c09d56e4c29a92f5ad01b03199977584b8ea14f",
+      "release": "v12.3.1",
+      "commit": "51c1d6b2d8d3367a773411eb7a3eeccec82b3ea7",
       "pin_source": "third_party/web-network-captures/README.md",
-      "tree_sha256": "198a8c88e3e347835e4805147d07260662d2debee6a87180533143da6a76ef7d",
-      "file_count": 1292,
+      "tree_sha256": "e2374837bb1daea3e0dcb9d51cb62447ccf34bd4a846f655bdff84e3ae0ae88d",
+      "file_count": 1270,
       "license_files": ["LICENSE"],
       "symlinks_not_ingested": {
         "docs/src/examples": "../../examples"
@@ -595,7 +597,7 @@
         ],
         "count": 19,
         "bytes": 25183886,
-        "reason": "Deliberately excluded: OmniGraffle design sources for the documentation diagrams (docs/raw); the prebuilt WireGuard test-client executables that test_mode_servers.py launches (their LICENSE, README and test.conf are kept); and the recorded test flows diff_data.har and diff_data.mitm, which contain a Google OAuth bearer token that GitHub push protection refuses (test_savehar.py globs the flows directory, so only their own test case is dropped). To get them, clone https://github.com/mitmproxy/mitmproxy.git at 6c09d56e4c29a92f5ad01b03199977584b8ea14f and copy the files matching patterns into rea/third_party/web-network-captures/mitmproxy."
+        "reason": "Deliberately excluded: OmniGraffle design sources for the documentation diagrams (docs/raw); the prebuilt WireGuard test-client executables that test_mode_servers.py launches (their LICENSE, README and test.conf are kept); and the recorded test flows diff_data.har and diff_data.mitm, which contain a Google OAuth bearer token that GitHub push protection refuses (test_savehar.py globs the flows directory, so only their own test case is dropped). To get them, clone https://github.com/mitmproxy/mitmproxy.git at 51c1d6b2d8d3367a773411eb7a3eeccec82b3ea7 and copy the files matching patterns into rea/third_party/web-network-captures/mitmproxy."
       }
     }
   ]

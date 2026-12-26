@@ -1,11 +1,11 @@
 plugins {
-    kotlin("jvm") version "2.4.10"
+    kotlin("jvm") version "2.4.21"
     application
     id("com.gradleup.shadow") version "9.6.1"
 }
 
 group = "com.atxx"
-version = "0.7.1"
+version = "0.8.0"
 
 repositories {
     mavenCentral()
@@ -16,8 +16,8 @@ val jadxVersion = "1.5.6"
 val mcpKotlinSdkVersion = "0.15.0"
 // Must match the Ktor version the MCP SDK is built against (see kotlin-sdk-server .module metadata).
 val ktorVersion = "3.5.1"
-val slf4jVersion = "2.0.18"
-val junitVersion = "5.11.3"
+val slf4jVersion = "2.0.20"
+val junitVersion = "6.1.3"
 
 dependencies {
     implementation("io.github.skylot:jadx-core:$jadxVersion")

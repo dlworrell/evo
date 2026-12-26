@@ -86,6 +86,47 @@ static const evo_project_declaration_record_t *find_declaration(
     }
     return NULL;
 }
+
+typedef struct eligibility {
+    const char *message;
+    uint32_t line;
+    uint32_t column;
+    uint32_t end_line;
+    uint32_t end_column;
+} eligibility_t;
+
+static bool has_eligibility(
+    const evo_project_analysis_provider_result_t *result,
+    const eligibility_t *expected)
+{
+    size_t index;
+    size_t location;
+
+    for (index = 0U; index < result->optimization_record_count; index += 1U) {
+        const evo_project_optimization_record_t *record =
+            &result->optimization_records[index];
+
+        for (location = 0U; location < result->source_location_count;
+             location += 1U) {
+            const evo_project_source_location_record_t *candidate =
+                &result->source_locations[location];
+
+            if (strcmp(candidate->identity, record->location_identity) == 0 &&
+                strcmp(record->message, expected->message) == 0 &&
+                strcmp(record->pass_name, EVO_PROJECT_ELIGIBILITY_PASS_NAME) ==
+                    0 &&
+                record->disposition == EVO_PROJECT_OPTIMIZATION_MISSED &&
+                strstr(record->function_identity, ":table") != NULL &&
+                candidate->line == expected->line &&
+                candidate->column == expected->column &&
+                candidate->end_line == expected->end_line &&
+                candidate->end_column == expected->end_column) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
 #endif
 
 int main(void)
@@ -94,7 +135,9 @@ int main(void)
     (void)printf("real Clang provider fixture is Linux-only for the v1 sandbox\n");
     return 77;
 #else
+    static const char header[] = "static inline int from_header(int v) { return v; }\n";
     static const char source[] =
+        "#include \"fixture.h\"\n"
         "static int helper(int value)\n"
         "{\n"
         "    return value + 1;\n"
@@ -102,14 +145,30 @@ int main(void)
         "\n"
         "int main(void)\n"
         "{\n"
-        "    return helper(4) == 5 ? 0 : 1;\n"
+        "    return helper(from_header(4)) == 5 ? 0 : 1;\n"
+        "}\n"
+        "int one(void) { return 1; } int two(void) { return 2; }\n"
+        "unsigned int table(unsigned int i, unsigned int scale, int flag)\n"
+        "{\n"
+        "    const unsigned int weights[4] = {\n"
+        "        1U, 3U,\n"
+        "        5U, 7U};\n"
+        "    const unsigned int escaped[2] = {1U, 2U};\n"
+        "    const unsigned int *pointer = escaped;\n"
+        "    unsigned int total = weights[i & 3U];\n"
+        "    total = total + pointer[i & 1U];\n"
+        "    total = total /* kept */ + 1U;\n"
+        "    if (!!flag) { total = total ^ 1U; }\n"
+        "    return total + scale * 16U;\n"
         "}\n";
+    static const char plain_source[] = "int main(void) { return 0; }\n";
     static const char *const compile_arguments[] = {
         "cc", "-std=c17", "-c", "main.c"};
     static const char *const unsafe_arguments[] = {
         "cc", "@response.rsp", "-c", "main.c"};
     char template_path[] = "/tmp/evo-clang-provider-XXXXXX";
     char source_path[512];
+    char header_path[512];
     char first_identity[1024];
     char first_location[1024];
     char *workspace;
@@ -143,6 +202,21 @@ int main(void)
         .max_output_bytes = 1048576U,
         .network_access = false,
     };
+    static const eligibility_t expected_eligibility[] = {
+        {"catalyst.evo.c.constant-table-to-static@1", 14U, 5U, 14U, 31U},
+        {"catalyst.evo.c.assignment-to-compound@1 operator=add", 20U, 5U, 20U, 36U},
+        {"catalyst.evo.c.double-negation-condition@1 context=if", 22U, 9U, 22U, 15U},
+        {"catalyst.evo.c.assignment-to-compound@1 operator=bitwise-xor",
+         22U,
+         19U,
+         22U,
+         37U},
+        {"catalyst.evo.c.unsigned-multiply-to-shift@1 maximum-shift=4",
+         23U,
+         20U,
+         23U,
+         31U}};
+    size_t index;
     evo_project_clang_analysis_context_t context = {0};
     evo_project_analysis_provider_result_t result = {0};
     evo_project_analysis_status_t status;
@@ -164,7 +238,10 @@ int main(void)
     path_written = evo_project_format(
         source_path, sizeof(source_path), "%s/main.c", workspace);
     if (path_written <= 0 || (size_t)path_written >= sizeof(source_path) ||
-        !write_text(source_path, source)) {
+        !write_text(source_path, source) ||
+        evo_project_format(
+            header_path, sizeof(header_path), "%s/fixture.h", workspace) <= 0 ||
+        !write_text(header_path, header)) {
         (void)fprintf(stderr, "unable to create Clang fixture\n");
         (void)rmdir(workspace);
         return 1;
@@ -181,6 +258,24 @@ int main(void)
     main_function = find_declaration(&result, "main");
     check(helper != NULL, "helper declaration found");
     check(main_function != NULL, "main declaration found");
+    check(
+        find_declaration(&result, "from_header") == NULL,
+        "included functions are not attributed to the unit");
+    check(
+        find_declaration(&result, "one") != NULL &&
+            find_declaration(&result, "two") != NULL,
+        "functions sharing one source line are both retained");
+    check(
+        result.optimization_record_count ==
+            sizeof(expected_eligibility) / sizeof(expected_eligibility[0]),
+        "only structurally applicable nodes are eligible");
+    for (index = 0U;
+         index < sizeof(expected_eligibility) / sizeof(expected_eligibility[0]);
+         index += 1U) {
+        check(
+            has_eligibility(&result, &expected_eligibility[index]),
+            expected_eligibility[index].message);
+    }
     if (helper != NULL) {
         check(helper->definition, "helper is a definition");
         check(
@@ -221,6 +316,17 @@ int main(void)
             "location identity stable across replay");
     }
 
+    check(
+        unlink(source_path) == 0 && write_text(source_path, plain_source),
+        "source without an opportunity prepared");
+    result = (evo_project_analysis_provider_result_t){0};
+    status = evo_project_clang_analysis_provider(&request, &context, &result);
+    check(
+        status == EVO_PROJECT_ANALYSIS_SUCCESS && result.completed &&
+            result.optimization_record_count == 0U &&
+            result.optimization_records == NULL,
+        "a source without an opportunity is valid evidence");
+
     unit.arguments = unsafe_arguments;
     unit.argument_count = sizeof(unsafe_arguments) / sizeof(unsafe_arguments[0]);
     result = (evo_project_analysis_provider_result_t){0};
@@ -240,6 +346,7 @@ int main(void)
 
     evo_project_clang_analysis_context_destroy(&context);
     check(unlink(source_path) == 0, "fixture source cleanup");
+    check(unlink(header_path) == 0, "fixture header cleanup");
     check(rmdir(workspace) == 0, "fixture workspace cleanup");
 
     if (failures != 0) {

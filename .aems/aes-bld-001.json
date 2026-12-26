@@ -139,6 +139,7 @@
       "src/project_transformation.c",
       "src/project_candidate_runtime.c",
       "src/project_candidate_model.c",
+      "src/project_candidate_patch.c",
       "src/project_candidate.c",
       "src/project_assurance_model.c",
       "src/project_assurance_runtime.c",
@@ -159,6 +160,10 @@
       "src/product_paths.c",
       "src/product_execution.c",
       "src/product_report.c",
+      "src/product_bundle.c",
+      "src/product_evaluation.c",
+      "src/product_evidence.c",
+      "src/product_evolution.c",
       "src/product_main.c"
     ],
     "normative_tests": [

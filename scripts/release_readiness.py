@@ -76,6 +76,8 @@ GATES: tuple[Gate, ...] = (
          ".github/workflows/production-providers.yml", PRODUCT_RELEASES, "source-optimizer"),
     Gate("production-provider-async", "Production Provider Async Lifecycle",
          ".github/workflows/production-provider-async.yml", PRODUCT_RELEASES, "source-optimizer"),
+    Gate("standalone-cli", "Standalone CLI",
+         ".github/workflows/standalone.yml", PRODUCT_RELEASES, "source-optimizer"),
     Gate(
         "project-zero",
         "Project Zero",

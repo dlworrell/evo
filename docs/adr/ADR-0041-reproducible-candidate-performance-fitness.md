@@ -49,7 +49,8 @@ EVO 0.40.0 adds a private version-1 candidate measurement transaction.
 6. Version 1 supports no exclusion or absolute deviation from the subject median.
    Aggregation is the median of included measured samples. Stability is the
    included runtime range relative to the median and is checked independently
-   for baseline and candidate.
+   for baseline and candidate. The declared limit may exceed 100%, and the largest
+   value sets none (ADR-0050).
 7. Missing, timed-out, failed, condition-mismatched, or insufficient samples make
    the measurement incomplete. Excess variance makes it unstable. Incomplete or
    unstable measurements publish evidence but produce no EVO fitness.

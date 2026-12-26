@@ -2,7 +2,7 @@ import os
 import subprocess
 import sys
 
-VERSION = "12.2.3"
+VERSION = "12.3.1"
 MITMPROXY = "mitmproxy " + VERSION
 
 # Serialization format version. This is displayed nowhere, it just needs to be incremented by one

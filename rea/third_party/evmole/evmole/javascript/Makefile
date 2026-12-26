@@ -19,6 +19,8 @@ evmole.latest.tgz: evmole-%.tgz
 
 test: evmole.latest.tgz $(NODE_MODULES_TARGETS)
 	npx tsc ./dist/evmole.d.ts
+	npx tsc --noEmit --strict --module nodenext typecheck/esm.mts typecheck/cjs.cts
+	npx tsc --noEmit --strict --module preserve --moduleResolution bundler typecheck/esm.mts typecheck/cjs.cts
 
 	for dir in $(EXAMPLES_DIR); do \
 		npm --prefix $$dir install --force --no-save ./evmole.latest.tgz; \
@@ -28,16 +30,12 @@ test: evmole.latest.tgz $(NODE_MODULES_TARGETS)
 
 	node examples/node/with_require.cjs
 
-ifeq ($(GITHUB_ACTIONS),true)
-	cd tests && npx playwright test
-else
 	npm install
-	$(DOCKER) run --network=none --rm \
+	$(DOCKER) run --network=none --rm --init \
 		-v $(shell pwd)/:/mnt \
-		-it mcr.microsoft.com/playwright:v1.61.0-noble \
+		mcr.microsoft.com/playwright:v1.65.1-noble \
 		/bin/bash -c \
-		'cd /mnt/tests && npx playwright test'
-endif
+		'cd /mnt/tests && node_modules/.bin/playwright test'
 
 clean:
 	rm -f *.tgz
