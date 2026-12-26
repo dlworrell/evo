@@ -23,7 +23,7 @@ permissions:
 jobs:
   native-build-parity:
     # AEMS PR #26 normalized artifact paths for root-level consumers.
-    uses: dlworrell/AEMS/.github/workflows/aes-bld-001-distributed.yml@main
+    uses: dlworrell/AEMS/.github/workflows/aes-bld-001-distributed.yml@26e847c6af2be117d1b9fa9afc047ea9fcc4da4e # AEMS main, 2026-12-26
     with:
       repository_subpath: "."
       profile_path: ".aems/aes-bld-001.json"
