@@ -897,13 +897,6 @@ comment = "pwntools connects to short-lived practice hosts, so it accepts a new 
 waiver = "CSW-007"
 
 [[alert]]
-path = "rea/third_party/pwntools/pwntools/pwnlib/tubes/ssh.py"
-rule = "py/tarslip"
-count = 1
-reason = "false positive"
-comment = "Fixed in EVO: extraction uses the tar filter. This line is the fallback for old Pythons, which refuses any member outside the target first."
-
-[[alert]]
 path = "rea/third_party/unblob/.github/actions/setup-dependencies/action.yml"
 rule = "actions/code-injection/medium"
 count = 2

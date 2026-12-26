@@ -48,19 +48,21 @@ def _extract_remote_tar(tar, directory):
     # This Python has no extraction filters.
     links = set()
 
-    def is_outside(name):
+    def is_outside_path(name):
         parts = [part for part in name.split('/') if part not in ('', '.')]
         parents = ['/'.join(parts[:i]) for i in range(1, len(parts) + 1)]
         return name.startswith('/') or '..' in parts or bool(links.intersection(parents))
 
     members = []
     for member in tar:
-        if is_outside(member.name) or (member.islnk() and is_outside(member.linkname)):
+        if is_outside_path(member.name):
+            raise tarfile.ExtractError('Refusing to extract %r outside of %r' % (member.name, directory))
+        if member.islnk() and is_outside_path(member.linkname):
             raise tarfile.ExtractError('Refusing to extract %r outside of %r' % (member.name, directory))
         if member.issym():
             links.add('/'.join(part for part in member.name.split('/') if part not in ('', '.')))
         members.append(member)
-    tar.extractall(directory, members)
+    tar.extractall(directory, members=members)
 
 class ssh_channel(sock):
 

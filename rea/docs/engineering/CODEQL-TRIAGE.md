@@ -133,7 +133,7 @@ dispositions, with a GitHub reason and comment for each, and
 `docs/engineering/CODE-SCANNING-WAIVERS.md` holds the waivers. Where an older
 section of this file gives another reason for the same alert, that list wins.
 
-Fixed in `rea/`, five results:
+Fixed in `rea/`, six results:
 
 - `third_party/evmole/evmole/javascript/src/evmole_cli.mjs`
   (js/file-system-race): the size check and the read use one file handle.
@@ -146,11 +146,13 @@ Fixed in `rea/`, five results:
 - `third_party/pwntools/pwntools/pwnlib/gdb.py` (py/overly-permissive-file,
   two results): the debug programs are no longer writable by every user.
 
-Two more defects were found and fixed on the way. pwntools `download_dir`
-unpacked an archive from the remote host without checking its paths, so a
-hostile host could write outside the target folder (py/tarslip). CodeQL still
-reports the checked fallback for Pythons without `tarfile` filters.
-`JadxSession.kt` created two temporary folders with predictable names.
+- `third_party/pwntools/pwntools/pwnlib/tubes/ssh.py` (py/tarslip):
+  `download_dir` unpacked an archive from the remote host without checking its
+  paths, so a hostile host could write outside the target folder. It uses the
+  `tar` extraction filter now, or its own check on Pythons without filters.
+
+One more defect was found and fixed on the way: `JadxSession.kt` created two
+temporary folders with predictable names.
 
 The three synchronous reads in REA's own code (`AubeBinShim.ts`,
 `InstalledReaPackage.ts` and `ClientRegistrationIdentity.ts`) are waived for
