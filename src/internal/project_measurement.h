@@ -82,6 +82,8 @@ typedef struct evo_project_measurement_workload_policy {
     evo_project_measurement_order_t order;
     evo_project_measurement_outlier_policy_t outlier_policy;
     uint64_t outlier_deviation_ns;
+    /* Largest runtime range relative to the median. UINT32_MAX sets no limit,
+     * for a policy that judges noise another way. */
     uint32_t max_runtime_range_ppm;
     uint32_t comparison_tolerance_ppm;
     uint32_t minimum_improvement_ppm;
