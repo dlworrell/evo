@@ -109,14 +109,17 @@ const createElectronActiveBoundaryPatches = ({
         event,
         event === "will-download" ? "blocked" : "observed",
         {
-          target: identity(args[0], "webContents"),
+          target: identity(
+            event === "will-download" ? args[2] : args[0],
+            "webContents",
+          ),
           argument_shape_values: args,
           error: event === "will-download",
         },
       );
     });
     const originalPermissionRequest = session.setPermissionRequestHandler;
-    if (typeof originalPermissionRequest === "function")
+    if (typeof originalPermissionRequest === "function") {
       session.setPermissionRequestHandler =
         function blockedPermissionRequest() {
           return originalPermissionRequest.call(
@@ -131,8 +134,10 @@ const createElectronActiveBoundaryPatches = ({
             },
           );
         };
+      session.setPermissionRequestHandler(null);
+    }
     const originalPermissionCheck = session.setPermissionCheckHandler;
-    if (typeof originalPermissionCheck === "function")
+    if (typeof originalPermissionCheck === "function") {
       session.setPermissionCheckHandler = function blockedPermissionCheck() {
         return originalPermissionCheck.call(this, (webContents, permission) => {
           recordRuntime("permission", "permission-check", "blocked", {
@@ -143,6 +148,8 @@ const createElectronActiveBoundaryPatches = ({
           return false;
         });
       };
+      session.setPermissionCheckHandler(null);
+    }
     const originalCertificate = session.setCertificateVerifyProc;
     if (typeof originalCertificate === "function")
       session.setCertificateVerifyProc = function blockedCertificate() {
@@ -197,6 +204,7 @@ const createElectronActiveBoundaryPatches = ({
 
   const patchSessionManager = (sessionModule, app) => {
     if (sessionModule === null || sessionModule === undefined) return;
+    app?.on("session-created", patchSession);
     if (app === undefined || app.isReady())
       patchSession(sessionModule.defaultSession);
     else app.once("ready", () => patchSession(sessionModule.defaultSession));
@@ -248,31 +256,12 @@ const createElectronActiveBoundaryPatches = ({
       try {
         const fs = require("node:fs");
         const crypto = require("node:crypto");
-        // One descriptor for the type check and the bounded read, so a file
-        // swapped or grown after a check is never hashed past the limit
-        // (CodeQL js/file-system-race).
-        const limit = 16 * 1024 * 1024;
-        const fd = fs.openSync(
-          filename,
-          fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0),
-        );
-        try {
-          if (fs.fstatSync(fd).isFile()) {
-            const hash = crypto.createHash("sha256");
-            const chunk = Buffer.alloc(64 * 1024);
-            let total = 0;
-            for (;;) {
-              const read = fs.readSync(fd, chunk, 0, chunk.length, null);
-              if (read === 0) break;
-              total += read;
-              if (total > limit) break;
-              hash.update(chunk.subarray(0, read));
-            }
-            if (total <= limit) digest = hash.digest("hex");
-          }
-        } finally {
-          fs.closeSync(fd);
-        }
+        const stat = fs.statSync(filename);
+        if (stat.isFile() && stat.size <= 16 * 1024 * 1024)
+          digest = crypto
+            .createHash("sha256")
+            .update(fs.readFileSync(filename))
+            .digest("hex");
       } catch {
         digest = null;
       }

@@ -8,23 +8,19 @@ import WebSocket, { WebSocketServer } from "ws";
  * The proxy deliberately reports a `/devtools/page/<id>` socket from
  * `/json/version`, so the verifier cannot silently fall back to the browser
  * socket. WebSocket bytes are forwarded without interpreting CDP messages.
- * Only the loopback DevTools endpoint the verifier started is accepted as the
- * upstream, and only its discovery routes and page sockets are forwarded.
  */
-export async function startPageCdpProxy(devToolsEndpoint) {
-  const upstreamEndpoint = loopbackDevToolsOrigin(devToolsEndpoint);
+export async function startPageCdpProxy(upstreamEndpoint) {
   const clients = new Set();
   const upstreams = new Set();
   const server = createServer(async (request, response) => {
     try {
-      const path = discoveryPath(request.url);
-      if (path === undefined) {
+      if (request.url !== "/json/version" && request.url !== "/json/list") {
         response.writeHead(404).end();
         return;
       }
-      const value = await upstreamJson(upstreamEndpoint, path);
+      const value = await upstreamJson(upstreamEndpoint, request.url);
       const pageScoped =
-        path === "/json/version"
+        request.url === "/json/version"
           ? await pageScopedVersion(upstreamEndpoint, value)
           : value;
       const rewritten = rewriteWebSocketEndpoints(pageScoped, server);
@@ -40,16 +36,13 @@ export async function startPageCdpProxy(devToolsEndpoint) {
   });
   const webSockets = new WebSocketServer({ noServer: true });
   server.on("upgrade", (request, socket, head) => {
-    const pageId = /^\/devtools\/page\/([A-Za-z0-9_-]+)$/u.exec(
-      request.url ?? "",
-    )?.[1];
-    if (pageId === undefined) {
+    if (!request.url?.startsWith("/devtools/page/")) {
       socket.destroy();
       return;
     }
     webSockets.handleUpgrade(request, socket, head, (client) => {
       const upstream = new WebSocket(
-        `ws://${upstreamEndpoint.host}/devtools/page/${pageId}`,
+        new URL(request.url, upstreamEndpoint).href.replace(/^http/, "ws"),
       );
       upstreams.add(upstream);
       const pending = [];
@@ -154,40 +147,8 @@ function rewriteWebSocketEndpoints(value, server) {
   return Array.isArray(value) ? value.map(rewrite) : rewrite(value);
 }
 
-/**
- * Accept only the loopback DevTools origin the verifier started, so the proxy
- * can never be pointed at another host. The endpoint must be spelled exactly
- * http://127.0.0.1:<port> (an optional final slash aside): it is matched as
- * text, not parsed, so spellings a URL parser would normalize (127.1,
- * 0x7f000001, 2130706433, a trailing dot, embedded tabs, "?" or "#") and
- * unparseable values are all refused with the same error.
- */
-function loopbackDevToolsOrigin(endpoint) {
-  const port =
-    typeof endpoint === "string"
-      ? /^http:\/\/127\.0\.0\.1:([1-9][0-9]{0,4})\/?$/u.exec(endpoint)?.[1]
-      : undefined;
-  if (port === undefined || Number(port) > 65_535)
-    throw new Error(
-      "Page CDP proxy upstream must be http://127.0.0.1:<port> (the verifier's Chrome)",
-    );
-  return { host: `127.0.0.1:${port}` };
-}
-
-/** The proxied discovery routes; any other request path is not forwarded. */
-function discoveryPath(requestUrl) {
-  switch (requestUrl) {
-    case "/json/version":
-      return "/json/version";
-    case "/json/list":
-      return "/json/list";
-    default:
-      return undefined;
-  }
-}
-
-async function upstreamJson(upstreamEndpoint, path) {
-  const response = await fetch(`http://${upstreamEndpoint.host}${path}`);
+async function upstreamJson(endpoint, path) {
+  const response = await fetch(new URL(path, endpoint));
   if (!response.ok)
     throw new Error(`Upstream CDP ${path} returned ${response.status}`);
   return await response.json();

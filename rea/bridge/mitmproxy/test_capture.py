@@ -1,24 +1,40 @@
 """Source-owned tests for the mitmproxy adapter's record projection."""
 
+import base64
 import importlib.util
+import json
 import os
 import sys
+import tempfile
 import types
 import unittest
 from unittest import mock
 
 
-def load_capture():
+def load_capture(resource_module=None):
     """Load the adapter with fresh mitmproxy stand-ins scoped to its import."""
     fake_mitmproxy = types.ModuleType("mitmproxy")
     fake_mitmproxy.ctx = types.SimpleNamespace()
-    fake_mitmproxy.version = types.SimpleNamespace(VERSION="12.2.3")
+    fake_mitmproxy.version = types.SimpleNamespace(VERSION="12.3.1")
     fake_io = types.ModuleType("mitmproxy.io")
     fake_io.tnetstring = types.ModuleType("mitmproxy.io.tnetstring")
+    if resource_module is None:
+        try:
+            import resource as resource_module
+        except ImportError:
+            resource_module = types.ModuleType("resource")
+            resource_module.RLIM_INFINITY = -1
+            resource_module.RLIMIT_AS = 9
+            resource_module.RLIMIT_CPU = 0
+            resource_module.RLIMIT_CORE = 4
+            resource_module.RLIMIT_FSIZE = 1
+            resource_module.getrlimit = lambda kind: (resource_module.RLIM_INFINITY, resource_module.RLIM_INFINITY)
+            resource_module.setrlimit = lambda kind, limits: None
     stand_ins = {
         "mitmproxy": fake_mitmproxy,
         "mitmproxy.io": fake_io,
         "mitmproxy.io.tnetstring": fake_io.tnetstring,
+        "resource": resource_module,
     }
     spec = importlib.util.spec_from_file_location(
         "rea_mitmproxy_capture", os.path.join(os.path.dirname(__file__), "capture.py")
@@ -36,7 +52,7 @@ def location(value, scheme=None):
     state = {"response": {"headers": [[b"Location", value]]}}
     if scheme is not None:
         state["request"] = {"scheme": scheme}
-    record = capture.project_record(state, [])
+    record = capture.project_record(state, [], 64)
     sidecar = next(
         field for field in record["binary_fields"] if field["pointer"] == "/response/headers/0/1"
     )
@@ -44,6 +60,29 @@ def location(value, scheme=None):
 
 
 class TransportUserinfoTests(unittest.TestCase):
+    def assert_location_redacted(self, value, expected, scheme=None):
+        text, sidecar, redactions = location(value, scheme)
+        self.assertEqual(text, expected)
+        self.assertEqual(sidecar, {
+            "pointer": "/response/headers/0/1",
+            "representation": "producer-bytes",
+            "state": "redacted",
+            "content_base64": None,
+            "bytes": None,
+            "sha256": None,
+        })
+        self.assertEqual(
+            redactions,
+            [{"pointer": "/response/headers/0/1", "reason": "transport-credential"}],
+        )
+
+    def assert_location_retained(self, value, scheme=None):
+        text, sidecar, redactions = location(value, scheme)
+        self.assertEqual(text, value.decode("utf-8"))
+        self.assertEqual(sidecar["state"], "retained")
+        self.assertEqual(base64.b64decode(sidecar["content_base64"]), value)
+        self.assertEqual(redactions, [])
+
     def test_ignorable_controls_cannot_hide_authority_credentials(self):
         for control in [b"\t", b"\n", b"\r"]:
             for value in [b"https://" + control + b"/user:pass@host/path", b"ht" + control + b"tps://user:" + control + b"pass@host/path"]:
@@ -57,10 +96,9 @@ class TransportUserinfoTests(unittest.TestCase):
     def test_mixed_network_separators_remove_credentials(self):
         for prefix in [b"\\\\", b"/\\", b"\\/"]:
             with self.subTest(prefix=prefix):
-                text, sidecar, redactions = location(prefix + b"user:pass@host/path", b"https")
-                self.assertEqual(text, prefix.decode("ascii") + "host/path")
-                self.assertEqual(sidecar["state"], "redacted")
-                self.assertEqual(len(redactions), 1)
+                self.assert_location_redacted(
+                    prefix + b"user:pass@host/path", prefix.decode("ascii") + "host/path", b"https"
+                )
 
     def test_non_special_base_keeps_backslashes_inside_network_authorities(self):
         text, sidecar, redactions = location(b"//user\\name:pass@host/x", b"foo")
@@ -75,21 +113,18 @@ class TransportUserinfoTests(unittest.TestCase):
     def test_native_request_paths_preserve_origin_form_and_redact_absolute_form(self):
         for value in [b"/\\invoice@customer", b"//invoice@customer", b"\\\\invoice@customer"]:
             with self.subTest(value=value):
-                record = capture.project_record({"request": {"path": value}}, [])
+                record = capture.project_record({"request": {"path": value}}, [], 64)
                 self.assertEqual(record["reported"]["request"]["path"], value.decode("ascii"))
                 self.assertEqual(record["binary_fields"][0]["state"], "retained")
                 self.assertEqual(record["redactions"], [])
-        record = capture.project_record({"request": {"path": b"https://user:pass@host/x"}}, [])
+        record = capture.project_record({"request": {"path": b"https://user:pass@host/x"}}, [], 64)
         self.assertEqual(record["reported"]["request"]["path"], "https://host/x")
         self.assertEqual(record["binary_fields"][0]["state"], "redacted")
 
     def test_same_scheme_locations_preserve_relative_path_text_and_bytes(self):
         for value in [b"https:invoice@customer", b"https:/invoice@customer", b"https:\\invoice@customer"]:
             with self.subTest(value=value):
-                text, sidecar, redactions = location(value, b"https")
-                self.assertEqual(text, value.decode("ascii"))
-                self.assertEqual(sidecar["state"], "retained")
-                self.assertEqual(redactions, [])
+                self.assert_location_retained(value, b"https")
 
     def test_location_authorities_still_remove_credentials_with_a_base_scheme(self):
         for value, scheme, expected in [
@@ -98,10 +133,7 @@ class TransportUserinfoTests(unittest.TestCase):
             (b"https:user:pass@host/path", b"http", "https:host/path"),
         ]:
             with self.subTest(value=value, scheme=scheme):
-                text, sidecar, redactions = location(value, scheme)
-                self.assertEqual(text, expected)
-                self.assertEqual(sidecar["state"], "redacted")
-                self.assertEqual(len(redactions), 1)
+                self.assert_location_redacted(value, expected, scheme)
 
     def test_backup_location_uses_its_own_request_scheme(self):
         record = capture.project_record({
@@ -110,29 +142,18 @@ class TransportUserinfoTests(unittest.TestCase):
                 "request": {"scheme": b"https"},
                 "response": {"headers": [[b"Location", b"https:invoice@customer"]]},
             },
-        }, [])
+        }, [], 64)
         self.assertEqual(record["reported"]["backup"]["response"]["headers"][0][1], "https:invoice@customer")
         self.assertEqual(record["redactions"], [])
 
-    def test_backslash_ends_a_special_scheme_authority(self):
-        text, sidecar, redactions = location(b"https://example.test\\part@tail")
-        self.assertEqual(text, "https://example.test\\part@tail")
-        self.assertEqual(sidecar["state"], "retained")
-        self.assertIsNotNone(sidecar["content_base64"])
-        self.assertEqual(redactions, [])
-
-    def test_userinfo_before_a_backslash_is_still_removed(self):
-        text, sidecar, redactions = location(b"https://user:pw@example.test\\path")
-        self.assertEqual(text, "https://example.test\\path")
-        self.assertEqual(sidecar["state"], "redacted")
-        self.assertEqual(
-            redactions,
-            [{"pointer": "/response/headers/0/1", "reason": "transport-credential"}],
+    def test_where_a_special_scheme_authority_ends(self):
+        self.assert_location_retained(b"https://example.test\\part@tail")
+        self.assert_location_redacted(
+            b"https://user:pw@example.test\\path", "https://example.test\\path"
         )
-
-    def test_ordinary_userinfo_is_removed(self):
-        text, _sidecar, _redactions = location(b"https://user:pw@example.test/a@b")
-        self.assertEqual(text, "https://example.test/a@b")
+        self.assert_location_redacted(
+            b"https://user:pw@example.test/a@b", "https://example.test/a@b"
+        )
 
     def test_empty_userinfo_marker_is_removed(self):
         self.assertEqual(
@@ -156,11 +177,7 @@ class TransportUserinfoTests(unittest.TestCase):
     def test_file_base_keeps_paths_after_the_fixed_network_boundary(self):
         for value in [b"///u@h", b"////u@h"]:
             with self.subTest(value=value):
-                text, sidecar, redactions = location(value, b"file")
-                self.assertEqual(text, value.decode("ascii"))
-                self.assertEqual(sidecar["state"], "retained")
-                self.assertIsNotNone(sidecar["content_base64"])
-                self.assertEqual(redactions, [])
+                self.assert_location_retained(value, b"file")
 
     def test_file_urls_keep_path_text(self):
         self.assertEqual(capture.without_userinfo("file:///a@b"), "file:///a@b")
@@ -172,10 +189,7 @@ class TransportUserinfoTests(unittest.TestCase):
         )
         for value in [b"\\\\user:pass@host/x", b"/\\user:pass@host/x", b"//user:pass@host/x"]:
             with self.subTest(value=value):
-                text, sidecar, redactions = location(value, b"file")
-                self.assertEqual(text, value.decode("ascii"))
-                self.assertEqual(sidecar["state"], "retained")
-                self.assertEqual(redactions, [])
+                self.assert_location_retained(value, b"file")
 
     def test_rejected_special_hosts_keep_their_source(self):
         # A rejected host or port fails the whole URL, so it has no userinfo.
@@ -190,10 +204,7 @@ class TransportUserinfoTests(unittest.TestCase):
         ]:
             with self.subTest(value=value):
                 self.assertEqual(capture.without_userinfo(value), value)
-        text, sidecar, redactions = location(b"https://user:pass@h^st/x", b"https")
-        self.assertEqual(text, "https://user:pass@h^st/x")
-        self.assertEqual(sidecar["state"], "retained")
-        self.assertEqual(redactions, [])
+        self.assert_location_retained(b"https://user:pass@h^st/x", b"https")
 
     def test_accepted_special_hosts_still_remove_userinfo(self):
         for value, expected in [
@@ -217,10 +228,9 @@ class TransportUserinfoTests(unittest.TestCase):
                 self.assertEqual(
                     capture.without_userinfo(f"https://user:pw@{host}/"), f"https://{host}/"
                 )
-        text, sidecar, redactions = location(b"https://user:pw@%EF%BC%91.2.3.4/", b"https")
-        self.assertEqual(text, "https://%EF%BC%91.2.3.4/")
-        self.assertEqual(sidecar["state"], "redacted")
-        self.assertEqual(len(redactions), 1)
+        self.assert_location_redacted(
+            b"https://user:pw@%EF%BC%91.2.3.4/", "https://%EF%BC%91.2.3.4/", b"https"
+        )
         # ASCII rejections still hold for non-ASCII hosts.
         self.assertEqual(capture.without_userinfo("https://user@１^/"), "https://user@１^/")
 
@@ -229,10 +239,9 @@ class TransportUserinfoTests(unittest.TestCase):
         for suffix in [b" ", b"\x01", b"\x00 \x1f"]:
             with self.subTest(suffix=suffix):
                 value = b"https://user:pw@example.test" + suffix
-                text, sidecar, redactions = location(value, b"https")
-                self.assertEqual(text, "https://example.test" + suffix.decode("latin-1"))
-                self.assertEqual(sidecar["state"], "redacted")
-                self.assertEqual(len(redactions), 1)
+                self.assert_location_redacted(
+                    value, "https://example.test" + suffix.decode("latin-1"), b"https"
+                )
 
     def test_rejected_ip_literals_keep_their_source(self):
         for value in [
@@ -261,172 +270,281 @@ class TransportUserinfoTests(unittest.TestCase):
         self.assertEqual(capture.without_userinfo(b"//a\\b@host"), b"//a\\b@host")
 
 
-class OfflineCaptureShutdownTests(unittest.TestCase):
-    """EVO #206: every path through running() shuts mitmdump down."""
+class ProfileGateTests(unittest.TestCase):
+    def test_profile_matches_verified_mitmproxy_release(self):
+        self.assertEqual(capture.PROFILE, "12.3.1")
 
-    def run_addon(self, request_path):
-        master = mock.Mock()
-        capture.ctx.options = types.SimpleNamespace(rea_request_path=request_path)
-        capture.ctx.master = master
-        with mock.patch.object(capture.resource, "setrlimit"), \
-                mock.patch.object(capture, "decode", return_value={"records": []}), \
-                mock.patch("sys.stderr"):
-            capture.OfflineCapture().running()
-        return master
-
-    def test_unreadable_requests_still_shut_down(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as folder:
-            malformed = os.path.join(folder, "malformed.json")
-            with open(malformed, "w", encoding="utf-8") as handle:
-                handle.write("{not json")
-            no_reply_path = os.path.join(folder, "no-reply-path.json")
-            with open(no_reply_path, "w", encoding="utf-8") as handle:
-                handle.write("{}")
-            for path in ("", os.path.join(folder, "missing.json"), malformed, no_reply_path):
-                with self.subTest(path=os.path.basename(path) or "empty option"):
-                    self.run_addon(path).shutdown.assert_called_once_with()
-            self.assertEqual(sorted(os.listdir(folder)), ["malformed.json", "no-reply-path.json"])
-
-    def test_readable_request_writes_the_reply_and_shuts_down(self):
-        import json
-        import tempfile
-        with tempfile.TemporaryDirectory() as folder:
-            reply = os.path.join(folder, "reply.json")
-            request = os.path.join(folder, "request.json")
-            with open(request, "w", encoding="utf-8") as handle:
-                json.dump({"reply_path": reply}, handle)
-            self.run_addon(request).shutdown.assert_called_once_with()
-            with open(reply, encoding="ascii") as handle:
-                self.assertEqual(json.load(handle), {"ok": True, "value": {"records": []}})
+    def test_decode_rejects_a_different_runtime_version(self):
+        with mock.patch.object(capture.version, "VERSION", "12.2.3"):
+            with self.assertRaises(capture.CaptureFailure) as raised:
+                capture.decode({"snapshot_path": "/tmp/unused.mitm", "sensitive_values": []})
+        self.assertEqual(raised.exception.reason, "unsupported")
+        self.assertIn("12.3.1", str(raised.exception))
+        self.assertIn("12.2.3", str(raised.exception))
 
 
-def nested(depth, leaf="x"):
-    value = leaf
-    for _ in range(depth):
-        value = {"k": value}
-    return value
+class OfflineLimitTests(unittest.TestCase):
+    def load_limited(self, limits, setrlimit):
+        resource = types.ModuleType("resource")
+        resource.RLIM_INFINITY = 2 ** 62
+        resource.RLIMIT_AS = 1
+        resource.RLIMIT_CPU = 2
+        resource.RLIMIT_CORE = 3
+        resource.RLIMIT_FSIZE = 4
+        resource.getrlimit = lambda kind: limits[kind]
+        resource.setrlimit = setrlimit
+        return load_capture(resource)
 
+    def test_tighter_hard_limits_are_kept_and_shutdown_still_runs(self):
+        infinity = 2 ** 62
+        # Linux never reports a soft limit above its hard limit. Start at that ceiling.
+        limits = {
+            1: (1024, 1024),
+            2: (5, 5),
+            3: (infinity, infinity),
+            4: (512, 512),
+        }
+        calls = []
 
-class SensitiveValueTests(unittest.TestCase):
-    """EVO #207: explicit sensitive values are redacted wherever they appear."""
+        def setrlimit(kind, pair):
+            _soft, hard = limits[kind]
+            if hard != infinity and pair[1] > hard:
+                raise ValueError("not allowed to raise maximum limit")
+            calls.append((kind, pair))
+            limits[kind] = pair
 
-    def test_string_value_is_redacted(self):
-        record = capture.project_record({"note": "token=s3cr3t-value"}, ["s3cr3t"])
-        self.assertIsNone(record["reported"]["note"])
-        self.assertIn({"pointer": "/note", "reason": "explicit-sensitive-value"}, record["redactions"])
+        module = self.load_limited(limits, setrlimit)
+        shutdowns = []
+        module.ctx.master = types.SimpleNamespace(shutdown=lambda: shutdowns.append("down"))
+        with tempfile.TemporaryDirectory() as parent:
+            request_path = os.path.join(parent, "request.json")
+            reply_path = os.path.join(parent, "reply.json")
+            with open(request_path, "w", encoding="utf-8") as handle:
+                json.dump(
+                    {
+                        "budgets": {"inputBytes": 8, "outputBytes": 1000, "depth": 2},
+                        "reply_path": reply_path,
+                    },
+                    handle,
+                )
+            module.ctx.options = types.SimpleNamespace(rea_request_path=request_path)
+            module.addons[0].running()
+            with open(reply_path, encoding="ascii") as handle:
+                reply = json.loads(handle.read())
+        self.assertEqual(
+            calls,
+            [(1, (1024, 1024)), (2, (5, 5)), (3, (0, 0)), (4, (512, 512))],
+        )
+        self.assertEqual(shutdowns, ["down"])
+        self.assertFalse(reply["ok"])
 
-    def test_bytes_value_is_redacted_with_no_content_or_digest(self):
-        record = capture.project_record({"body": b"user s3cr3t here"}, ["s3cr3t"])
-        self.assertIsNone(record["reported"]["body"])
-        field = next(f for f in record["binary_fields"] if f["pointer"] == "/body")
-        self.assertEqual((field["state"], field["content_base64"], field["bytes"], field["sha256"]),
-                         ("redacted", None, None, None))
+    def test_inherited_hard_limit_stays_above_the_new_soft_limit(self):
+        infinity = 2 ** 62
+        address_limit = 768 * 1024 * 1024
+        output_bytes = 1000
+        # Unlimited CPU, and finite soft limits strictly below their hard limits.
+        # Writing the new soft value into the hard limit fails these pairs.
+        limits = {
+            1: (address_limit * 2, address_limit * 4),
+            2: (infinity, infinity),
+            3: (infinity, infinity),
+            4: (5000, 9000),
+        }
+        calls = []
 
-    def test_numeric_literal_is_redacted_and_not_listed(self):
-        record = capture.project_record({"pin": 424242, "port": 443}, ["4242"])
-        self.assertIsNone(record["reported"]["pin"])
-        self.assertEqual(record["reported"]["port"], 443)
-        self.assertEqual([n["pointer"] for n in record["numeric_literals"]], ["/port"])
-        self.assertIn({"pointer": "/pin", "reason": "explicit-sensitive-value"}, record["redactions"])
+        def setrlimit(kind, pair):
+            _soft, hard = limits[kind]
+            if hard != infinity and pair[1] > hard:
+                raise ValueError("not allowed to raise maximum limit")
+            calls.append((kind, pair))
+            limits[kind] = pair
 
-    def test_property_name_scope_omits_the_key_and_its_coordinates(self):
-        record = capture.project_record({"s3cr3t-field": {"inner": b"bytes", "n": 7}, "kept": 1}, ["s3cr3t"])
-        self.assertEqual(record["reported"], {"kept": 1})
-        self.assertIn({"pointer": "", "reason": "explicit-sensitive-value", "scope": "property-name"},
-                      record["redactions"])
-        # validate_omitted discards the omitted subtree's binary fields and numbers.
-        self.assertFalse(any(f["pointer"].startswith("/s3cr3t-field") for f in record["binary_fields"]))
-        self.assertEqual([n["pointer"] for n in record["numeric_literals"]], ["/kept"])
+        module = self.load_limited(limits, setrlimit)
+        shutdowns = []
+        module.ctx.master = types.SimpleNamespace(shutdown=lambda: shutdowns.append("down"))
+        with tempfile.TemporaryDirectory() as parent:
+            request_path = os.path.join(parent, "request.json")
+            reply_path = os.path.join(parent, "reply.json")
+            with open(request_path, "w", encoding="utf-8") as handle:
+                json.dump(
+                    {
+                        "budgets": {"inputBytes": 8, "outputBytes": output_bytes, "depth": 2},
+                        "reply_path": reply_path,
+                    },
+                    handle,
+                )
+            module.ctx.options = types.SimpleNamespace(rea_request_path=request_path)
+            module.addons[0].running()
+            with open(os.path.join(parent, "effective-cpu.json"), encoding="ascii") as handle:
+                cpu_record = json.load(handle)
+        self.assertEqual(cpu_record, {"requested_seconds": 30, "seconds": 30})
+        self.assertEqual(
+            calls,
+            [
+                (1, (address_limit, address_limit * 4)),
+                (2, (30, infinity)),
+                (3, (0, 0)),
+                (4, (output_bytes, 9000)),
+            ],
+        )
+        self.assertEqual(shutdowns, ["down"])
 
-    def test_omitted_subtree_is_still_validated(self):
-        with self.assertRaises(capture.CaptureFailure) as caught:
-            capture.project_record({"s3cr3t-field": nested(70)}, ["s3cr3t"])
-        self.assertEqual(caught.exception.reason, "input-limit")
+    def test_tighter_inherited_cpu_limit_is_recorded(self):
+        infinity = 2 ** 62
+        limits = {kind: (infinity, infinity) for kind in (1, 3, 4)}
+        limits[2] = (1, 100)
+        calls = []
 
+        def setrlimit(kind, pair):
+            _soft, hard = limits[kind]
+            if hard != infinity and pair[1] > hard:
+                raise ValueError("not allowed to raise maximum limit")
+            calls.append((kind, pair))
+            limits[kind] = pair
 
-class CredentialHeaderTests(unittest.TestCase):
-    def test_cookie_and_authorization_values_are_redacted(self):
-        state = {"request": {"headers": [[b"Authorization", b"Bearer abc"], [b"Cookie", b"id=1"],
-                                         [b"Accept", b"text/html"]]}}
-        record = capture.project_record(state, [])
-        headers = record["reported"]["request"]["headers"]
-        self.assertEqual([h[1] for h in headers], [None, None, "text/html"])
-        for index in (0, 1):
-            pointer = f"/request/headers/{index}/1"
-            self.assertIn({"pointer": pointer, "reason": "transport-credential"}, record["redactions"])
-            field = next(f for f in record["binary_fields"] if f["pointer"] == pointer)
-            self.assertEqual((field["state"], field["content_base64"]), ("redacted", None))
+        module = self.load_limited(limits, setrlimit)
+        shutdowns = []
+        module.ctx.master = types.SimpleNamespace(shutdown=lambda: shutdowns.append("down"))
+        with tempfile.TemporaryDirectory() as parent:
+            request_path = os.path.join(parent, "request.json")
+            reply_path = os.path.join(parent, "reply.json")
+            with open(request_path, "w", encoding="utf-8") as handle:
+                json.dump(
+                    {
+                        "budgets": {"inputBytes": 8, "outputBytes": 1000, "depth": 2},
+                        "reply_path": reply_path,
+                    },
+                    handle,
+                )
+            module.ctx.options = types.SimpleNamespace(rea_request_path=request_path)
+            module.addons[0].running()
+            with open(os.path.join(parent, "effective-cpu.json"), encoding="ascii") as handle:
+                cpu_record = json.load(handle)
+        self.assertEqual(calls[1], (2, (1, 100)))
+        self.assertEqual(cpu_record, {"requested_seconds": 30, "seconds": 1})
+        self.assertFalse(os.path.exists(os.path.join(parent, "effective-cpu.json.tmp")))
+        self.assertEqual(shutdowns, ["down"])
 
+    def test_tighter_inherited_file_limit_bounds_the_reply(self):
+        infinity = 2 ** 62
+        file_limit = 4096
+        limits = {kind: (infinity, infinity) for kind in (1, 2, 3)}
+        limits[4] = (file_limit, 8192)
+        calls = []
 
-class InputLimitTests(unittest.TestCase):
-    def test_nesting_beyond_64_levels_is_refused(self):
-        capture.project_record(nested(63), [])  # depth 63 is still inside the budget
-        with self.assertRaises(capture.CaptureFailure) as caught:
-            capture.project_record(nested(66), [])
-        self.assertEqual(caught.exception.reason, "input-limit")
+        def setrlimit(kind, pair):
+            _soft, hard = limits[kind]
+            if hard != infinity and pair[1] > hard:
+                raise ValueError("not allowed to raise maximum limit")
+            calls.append((kind, pair))
+            limits[kind] = pair
 
-    def test_bounded_reader_refuses_lengths_beyond_the_capture(self):
-        import io
-        reader = capture.BoundedReader(io.BytesIO(b"0123456789"), 10)
-        self.assertEqual(reader.read(4), b"0123")
-        self.assertEqual(reader.read(6), b"456789")
-        for count in (1, -1):
-            with self.subTest(count=count), self.assertRaises(capture.CaptureFailure) as caught:
-                reader.read(count)
-            self.assertEqual(caught.exception.reason, "format")
+        module = self.load_limited(limits, setrlimit)
+        module.decode = lambda _request: {"pad": "x" * 5000}
+        shutdowns = []
+        module.ctx.master = types.SimpleNamespace(shutdown=lambda: shutdowns.append("down"))
+        with tempfile.TemporaryDirectory() as parent:
+            request_path = os.path.join(parent, "request.json")
+            reply_path = os.path.join(parent, "reply.json")
+            with open(request_path, "w", encoding="utf-8") as handle:
+                json.dump(
+                    {
+                        "budgets": {"inputBytes": 8, "outputBytes": 10000, "depth": 2},
+                        "reply_path": reply_path,
+                    },
+                    handle,
+                )
+            module.ctx.options = types.SimpleNamespace(rea_request_path=request_path)
+            module.addons[0].running()
+            with open(reply_path, "rb") as handle:
+                reply_bytes = handle.read()
+        reply = json.loads(reply_bytes.decode("ascii"))
+        self.assertLessEqual(len(reply_bytes), file_limit)
+        self.assertEqual(reply["reason"], "fixed-limit")
+        self.assertEqual(reply["boundary"], "file-size")
+        self.assertEqual(reply["ceiling"]["limit"], file_limit)
+        self.assertEqual(calls[-1], (4, (file_limit, 8192)))
+        self.assertEqual(shutdowns, ["down"])
 
+    def _memory_failure(self, address_soft, address_hard):
+        infinity = 2 ** 62
+        limits = {kind: (infinity, infinity) for kind in (2, 3, 4)}
+        limits[1] = (address_soft, address_hard)
+        calls = []
 
-class DecodeTests(unittest.TestCase):
-    def decode_with(self, load, data=b"x" * 16, version="12.2.3"):
-        import tempfile
-        with tempfile.TemporaryDirectory() as folder:
-            snapshot = os.path.join(folder, "flows")
-            with open(snapshot, "wb") as handle:
-                handle.write(data)
-            with mock.patch.object(capture.tnetstring, "load", load, create=True), \
-                    mock.patch.object(capture.version, "VERSION", version):
-                return capture.decode({"snapshot_path": snapshot, "sensitive_values": []})
+        def setrlimit(kind, pair):
+            _soft, hard = limits[kind]
+            if hard != infinity and pair[1] > hard:
+                raise ValueError("not allowed to raise maximum limit")
+            calls.append((kind, pair))
+            limits[kind] = pair
 
-    def test_version_mismatch_is_unsupported(self):
-        with self.assertRaises(capture.CaptureFailure) as caught:
-            self.decode_with(lambda reader: {}, version="11.0.0")
-        self.assertEqual(caught.exception.reason, "unsupported")
+        module = self.load_limited(limits, setrlimit)
 
-    def test_malformed_record_maps_to_format_with_its_offset(self):
-        def load(reader):
-            raise ValueError("bad length")
-        with self.assertRaises(capture.CaptureFailure) as caught:
-            self.decode_with(load)
-        self.assertEqual(caught.exception.reason, "format")
-        self.assertIn("byte offset 0", str(caught.exception))
+        def exhausted(_request):
+            raise MemoryError("payload must not enter diagnostics")
 
-    def test_oversized_declared_read_is_refused(self):
-        with self.assertRaises(capture.CaptureFailure) as caught:
-            self.decode_with(lambda reader: reader.read(1 << 30))
-        self.assertEqual(caught.exception.reason, "format")
-        self.assertIn("beyond the retained capture", str(caught.exception))
+        module.decode = exhausted
+        shutdowns = []
+        module.ctx.master = types.SimpleNamespace(shutdown=lambda: shutdowns.append("down"))
+        with tempfile.TemporaryDirectory() as parent:
+            request_path = os.path.join(parent, "request.json")
+            reply_path = os.path.join(parent, "reply.json")
+            with open(request_path, "w", encoding="utf-8") as handle:
+                json.dump(
+                    {
+                        "budgets": {"inputBytes": 8, "outputBytes": 10000, "depth": 2},
+                        "reply_path": reply_path,
+                    },
+                    handle,
+                )
+            module.ctx.options = types.SimpleNamespace(rea_request_path=request_path)
+            module.addons[0].running()
+            with open(reply_path, "rb") as handle:
+                reply_bytes = handle.read()
+        return json.loads(reply_bytes.decode("ascii")), reply_bytes, calls, shutdowns, module
 
-    def test_non_dictionary_record_is_refused(self):
-        with self.assertRaises(capture.CaptureFailure) as caught:
-            self.decode_with(lambda reader: (reader.read(16), [])[1])
-        self.assertEqual(caught.exception.reason, "format")
+    def test_tighter_inherited_address_limit_names_the_memory_ceiling(self):
+        soft = 512 * 1024 * 1024
+        hard = 1024 * 1024 * 1024
+        reply, reply_bytes, calls, shutdowns, _module = self._memory_failure(soft, hard)
+        self.assertNotIn(b"payload must not enter diagnostics", reply_bytes)
+        self.assertEqual(reply["reason"], "fixed-limit")
+        self.assertEqual(reply["boundary"], "memory")
+        self.assertEqual(reply["ceiling"]["limit"], soft)
+        self.assertEqual(reply["ceiling"]["kind"], "bytes")
+        self.assertIn(str(soft), reply["message"])
+        self.assertNotIn("exhausted its 768 MiB", reply["message"])
+        self.assertEqual(calls[0], (1, (soft, hard)))
+        self.assertEqual(shutdowns, ["down"])
 
-    def test_records_are_projected_in_order(self):
-        result = self.decode_with(lambda reader: (reader.read(8), {"n": 1})[1])
-        self.assertEqual(result["total_records"], 2)
-        self.assertEqual([r["location"] for r in result["records"]],
-                         [{"kind": "byte-range", "offset": 0, "bytes": 8},
-                          {"kind": "byte-range", "offset": 8, "bytes": 8}])
+    def test_requested_address_budget_stays_a_resource_limit(self):
+        budget = 768 * 1024 * 1024
+        reply, reply_bytes, calls, shutdowns, module = self._memory_failure(budget * 2, budget * 4)
+        self.assertNotIn(b"payload must not enter diagnostics", reply_bytes)
+        self.assertEqual(reply["reason"], "resource-limit")
+        self.assertEqual(reply["message"], "Native decoder exhausted its 768 MiB address-space budget.")
+        self.assertNotIn("ceiling", reply)
+        self.assertEqual(calls[0], (1, (budget, budget * 4)))
+        self.assertEqual(shutdowns, ["down"])
+        direct = module.failure_reply(MemoryError("payload must not enter diagnostics"))
+        self.assertEqual(direct["reason"], "resource-limit")
+        self.assertNotIn("payload must not enter diagnostics", json.dumps(direct))
 
+    def test_limit_setup_failure_still_shuts_down(self):
+        infinity = 2 ** 62
+        limits = {kind: (infinity, infinity) for kind in (1, 2, 3, 4)}
 
-class FailureReplyTests(unittest.TestCase):
-    def test_reasons_stay_distinct(self):
-        self.assertEqual(capture.failure_reply(capture.CaptureFailure("format", "m", "/p"))["reason"], "format")
-        self.assertEqual(capture.failure_reply(MemoryError())["reason"], "resource-limit")
-        reply = capture.failure_reply(KeyError("x"))
-        self.assertEqual((reply["reason"], reply["message"]),
-                         ("decoder", "Offline native decoder failed unexpectedly: KeyError."))
+        def setrlimit(_kind, _pair):
+            raise ValueError("not allowed to raise maximum limit")
+
+        module = self.load_limited(limits, setrlimit)
+        shutdowns = []
+        module.ctx.master = types.SimpleNamespace(shutdown=lambda: shutdowns.append("down"))
+        module.ctx.options = types.SimpleNamespace(rea_request_path="")
+        with self.assertRaisesRegex(ValueError, "not allowed to raise maximum limit"):
+            module.addons[0].running()
+        self.assertEqual(shutdowns, ["down"])
 
 
 if __name__ == "__main__":

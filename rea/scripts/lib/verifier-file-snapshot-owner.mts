@@ -1,6 +1,6 @@
 import { lstat, open } from "node:fs/promises";
 
-import { ArtifactResourceScope } from "../../src/artifacts/ArtifactResourceScope.js";
+import { ArtifactResourceScope } from "../../src/resources/ArtifactResourceScope.js";
 import { OwnedFileHandle } from "../../src/filesystem/OwnedFileHandle.js";
 import type { VerifierCommands } from "./verifier-command-owner.mjs";
 import { withVerifierCleanup } from "./verifier-cleanup.mjs";
@@ -29,17 +29,18 @@ export async function captureVerifierFileSnapshot(
       Promise.all(
         paths.map((path) =>
           resources.run(async (): Promise<VerifierFileSnapshotEntry> => {
-            // Open first, so the bytes read are those of the file found. A
-            // missing name is absent; a name that exists but cannot be opened
-            // (such as a dangling link) still fails as before.
-            let handle;
             try {
-              handle = await open(path, "r");
+              await lstat(path);
             } catch (cause: unknown) {
-              if (isMissing(cause) && (await isAbsent(path)))
+              if (
+                cause instanceof Error &&
+                "code" in cause &&
+                cause.code === "ENOENT"
+              )
                 return { path, exists: false, content: null };
               throw cause;
             }
+            const handle = await open(path, "r");
             const owner = new OwnedFileHandle(handle);
             resources.retain({
               kind: "file-handle",
@@ -56,19 +57,6 @@ export async function captureVerifierFileSnapshot(
       ),
     [() => resources.close()],
   );
-}
-
-const isMissing = (cause: unknown): boolean =>
-  cause instanceof Error && "code" in cause && cause.code === "ENOENT";
-
-async function isAbsent(path: string): Promise<boolean> {
-  try {
-    await lstat(path);
-    return false;
-  } catch (cause: unknown) {
-    if (isMissing(cause)) return true;
-    throw cause;
-  }
 }
 
 /** Compare the same selected paths against their completed baseline facts. */

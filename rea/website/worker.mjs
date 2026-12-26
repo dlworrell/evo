@@ -1,4 +1,3 @@
-// Negotiate prebuilt Markdown while keeping the static asset service's routing.
 function prefersMarkdown(accept) {
   const ranges = (accept ?? "")
     .toLowerCase()
@@ -11,22 +10,18 @@ function prefersMarkdown(accept) {
       const q = quality === undefined ? 1 : Number(quality.slice(2));
       return {
         type: type.trim(),
-        q: Number.isFinite(q) && q >= 0 && q <= 1 ? q : 0,
+        q: q >= 0 && q <= 1 ? q : 0,
       };
     });
-  const quality = (type) => {
-    for (const match of [type, "text/*", "*/*"]) {
+  const quality = (types) => {
+    for (const match of types) {
       const matches = ranges.filter((range) => range.type === match);
       if (matches.length) return Math.max(...matches.map((range) => range.q));
     }
     return 0;
   };
-  // Wildcards alone never opt a browser into Markdown; HTML wins ties.
-  return (
-    ranges.some((range) => range.type === "text/markdown") &&
-    quality("text/markdown") > 0 &&
-    quality("text/markdown") > quality("text/html")
-  );
+  const markdown = quality(["text/markdown"]);
+  return markdown > 0 && markdown > quality(["text/html", "text/*", "*/*"]);
 }
 
 function advertiseMarkdown(response, path) {
@@ -46,12 +41,19 @@ function advertiseMarkdown(response, path) {
   return response;
 }
 
+const htmlFallback = async (original, request, probeChanged, env) => {
+  if (!probeChanged) return original;
+  await original.body?.cancel();
+  return env.ASSETS.fetch(request);
+};
+
 export default {
   async fetch(request, env) {
+    if (!["GET", "HEAD"].includes(request.method))
+      return env.ASSETS.fetch(request);
     const useMarkdown = prefersMarkdown(request.headers.get("Accept"));
-    // HTML validators describe a different representation. Probe the route first,
-    // then let the asset service evaluate validators/ranges against the Markdown.
     const probe = new Request(request);
+    let probeChanged = false;
     if (useMarkdown) {
       for (const name of [
         "If-None-Match",
@@ -60,20 +62,22 @@ export default {
         "If-Unmodified-Since",
         "If-Range",
         "Range",
-      ])
+      ]) {
+        probeChanged ||= probe.headers.has(name);
         probe.headers.delete(name);
+      }
     }
     const original = await env.ASSETS.fetch(probe);
+    const url = new URL(request.url);
+    const isHtml =
+      original.headers.get("Content-Type")?.startsWith("text/html") ??
+      original.status === 304;
     if (
       ![200, 206, 304].includes(original.status) ||
-      !["GET", "HEAD"].includes(request.method) ||
-      !original.headers.get("Content-Type")?.startsWith("text/html")
+      !isHtml ||
+      (!url.pathname.endsWith("/") && !url.pathname.endsWith(".html"))
     )
-      return original;
-
-    const url = new URL(request.url);
-    if (!url.pathname.endsWith("/") && !url.pathname.endsWith(".html"))
-      return original;
+      return htmlFallback(original, request, probeChanged, env);
     const markdown = new URL(url);
     markdown.pathname = url.pathname.endsWith("/")
       ? `${url.pathname}index.md`
@@ -85,7 +89,7 @@ export default {
     );
     if (!candidate.ok && ![304, 412, 416].includes(candidate.status)) {
       await candidate.body?.cancel();
-      return original;
+      return htmlFallback(original, request, probeChanged, env);
     }
     const response = new Response(
       useMarkdown ? candidate.body : original.body,

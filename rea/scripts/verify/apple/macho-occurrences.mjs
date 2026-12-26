@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { open } from "node:fs/promises";
+import { chmod, readFile, stat } from "node:fs/promises";
 import { relative, sep } from "node:path";
 
 import { parseArtifactInventoryEvidence } from "../../../dist/domain/artifactInventoryEvidence.js";
@@ -11,41 +11,13 @@ import {
 
 /** Verify native file roles and permissions on the real compiled bundle fixture. */
 export async function verifyMachOOccurrences(app, executable) {
-  // Hold one descriptor, so the mode, bytes and permission changes all apply
-  // to the same file even if the path is replaced.
-  const handle = await open(executable, "r");
-  try {
-    return await verifyThroughHandle(app, executable, handle);
-  } finally {
-    await handle.close();
-  }
-}
-
-async function readAll(handle) {
-  const { size } = await handle.stat();
-  const bytes = Buffer.alloc(size);
-  let offset = 0;
-  while (offset < size) {
-    const { bytesRead } = await handle.read(
-      bytes,
-      offset,
-      size - offset,
-      offset,
-    );
-    if (bytesRead === 0) break;
-    offset += bytesRead;
-  }
-  return bytes.subarray(0, offset);
-}
-
-async function verifyThroughHandle(app, executable, handle) {
-  const originalMode = (await handle.stat()).mode & 0o7777;
-  const originalBytes = await readAll(handle);
+  const originalMode = (await stat(executable)).mode & 0o7777;
+  const originalBytes = await readFile(executable);
   const logicalPath = relative(app, executable).split(sep).join("/");
   const observations = [];
   try {
     for (const mode of [0o755, 0o644]) {
-      await handle.chmod(mode);
+      await chmod(executable, mode);
       const directEvidence = await artifactCliEvidence(
         "inspect-artifact",
         executable,
@@ -84,7 +56,7 @@ async function verifyThroughHandle(app, executable, handle) {
       await withArtifactMcp(app, async (client) => {
         const reply = await artifactMcpCall(client, {
           name: "inspect_artifact",
-          arguments: {},
+          arguments: { detail: "complete" },
         });
         assert.notEqual(reply.isError, true, JSON.stringify(reply));
         assert.deepEqual(
@@ -102,7 +74,7 @@ async function verifyThroughHandle(app, executable, handle) {
       });
     }
     assert.equal(observations[0].artifact_id, observations[1].artifact_id);
-    assert.deepEqual(await readAll(handle), originalBytes);
+    assert.deepEqual(await readFile(executable), originalBytes);
     return {
       direct_cli: true,
       contained_cli_mcp: true,
@@ -110,6 +82,6 @@ async function verifyThroughHandle(app, executable, handle) {
       observations,
     };
   } finally {
-    await handle.chmod(originalMode);
+    await chmod(executable, originalMode);
   }
 }
