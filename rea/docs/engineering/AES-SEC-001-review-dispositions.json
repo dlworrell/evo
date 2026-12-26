@@ -216,6 +216,150 @@
       "reviewed_at": "2026-11-07",
       "reassess_after": "2027-05-07",
       "resolution_commit": null
+    },
+    {
+      "finding_id": "aes-sec-001:2ad693bf1fe6f1c172fd3226507caa5572e6814932febb5316d4f85d12242cd1",
+      "source_fingerprint": "sha256:49b9a344cb03564becb3dcf715df7a4c2cac5361740e6d593ec74a4ad6d8048c",
+      "path": "native/windows/src/process_identity.hpp",
+      "line": 126,
+      "symbol": "memcpy",
+      "classification": "approved-invariant",
+      "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
+      "invariant": "prefix.size() >= 64 is checked first, and the copy reads bytes 60 to 63. The destination is a local of exactly sizeof bytes.",
+      "evidence": [
+        "native/windows/src/process_identity.hpp:122-145"
+      ],
+      "owner": "dlworrell",
+      "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
+      "reviewed_at": "2026-12-26",
+      "reassess_after": "2027-06-26",
+      "resolution_commit": null
+    },
+    {
+      "finding_id": "aes-sec-001:b5f027256e4570c64965da2ceed23dbbad2bbeb46f5272da581c19b5cc590f65",
+      "source_fingerprint": "sha256:f30a31bf5c6b0466f2033d355aa01d5fd35d363e88ae65d6f498daaf9ae76413",
+      "path": "native/windows/src/process_identity.hpp",
+      "line": 130,
+      "symbol": "memcpy",
+      "classification": "approved-invariant",
+      "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
+      "invariant": "peOffset <= size and size - peOffset >= 24 are checked first, and the copy reads bytes 4 to 5 after peOffset. The destination is a local of exactly sizeof bytes.",
+      "evidence": [
+        "native/windows/src/process_identity.hpp:122-145"
+      ],
+      "owner": "dlworrell",
+      "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
+      "reviewed_at": "2026-12-26",
+      "reassess_after": "2027-06-26",
+      "resolution_commit": null
+    },
+    {
+      "finding_id": "aes-sec-001:a3d86d953a267320c4bc1f16110c9340e3007e3b4570457889bbc6a1bc4479ad",
+      "source_fingerprint": "sha256:d721eb55636fde9dcc13a371f15ef99d095ba7c9f936e3bfbefc4dfd62cd7f14",
+      "path": "native/windows/src/process_identity.hpp",
+      "line": 132,
+      "symbol": "memcpy",
+      "classification": "approved-invariant",
+      "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
+      "invariant": "peOffset <= size and size - peOffset >= 24 are checked first, and the copy reads bytes 20 to 21 after peOffset. The destination is a local of exactly sizeof bytes.",
+      "evidence": [
+        "native/windows/src/process_identity.hpp:122-145"
+      ],
+      "owner": "dlworrell",
+      "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
+      "reviewed_at": "2026-12-26",
+      "reassess_after": "2027-06-26",
+      "resolution_commit": null
+    },
+    {
+      "finding_id": "aes-sec-001:fe44faa9121d4f582935bc3dab79fd06ac8c4df70b5e60a4f93979b1f9da8e22",
+      "source_fingerprint": "sha256:cef02bc7e6497055801e3e22815e6fb3dc0a698f1b8a3a8e8f9b1f17b5fc0e57",
+      "path": "native/windows/src/process_identity.hpp",
+      "line": 133,
+      "symbol": "memcpy",
+      "classification": "approved-invariant",
+      "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
+      "invariant": "peOffset <= size and size - peOffset >= 24 are checked first, and the copy reads bytes 22 to 23 after peOffset. The destination is a local of exactly sizeof bytes.",
+      "evidence": [
+        "native/windows/src/process_identity.hpp:122-145"
+      ],
+      "owner": "dlworrell",
+      "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
+      "reviewed_at": "2026-12-26",
+      "reassess_after": "2027-06-26",
+      "resolution_commit": null
+    },
+    {
+      "finding_id": "aes-sec-001:ba818c7f3eb51069d62a5439acf70e29b83621aa04aed6f39a2b5c592fa67df0",
+      "source_fingerprint": "sha256:86ba03f034399056fb59d887d6213ec51534d8b81176ad3253b2f322a37360f1",
+      "path": "native/windows/src/process_identity.hpp",
+      "line": 138,
+      "symbol": "memcpy",
+      "classification": "approved-invariant",
+      "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
+      "invariant": "optOffset <= size and size - optOffset >= 72 are checked first, and the copy reads bytes 0 to 1 after optOffset. The destination is a local of exactly sizeof bytes.",
+      "evidence": [
+        "native/windows/src/process_identity.hpp:122-145"
+      ],
+      "owner": "dlworrell",
+      "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
+      "reviewed_at": "2026-12-26",
+      "reassess_after": "2027-06-26",
+      "resolution_commit": null
+    },
+    {
+      "finding_id": "aes-sec-001:877d84291ec04b7dac553d8d5487c5768621fd1917f30e407c212cb220a6f589",
+      "source_fingerprint": "sha256:9156e6475a6a3d2132972f389eab5a3a0233c8474f1b5bcee2d20e5a8d7997b8",
+      "path": "native/windows/src/process_identity.hpp",
+      "line": 140,
+      "symbol": "memcpy",
+      "classification": "approved-invariant",
+      "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
+      "invariant": "optOffset <= size and size - optOffset >= 72 are checked first, and the copy reads bytes 64 to 67 after optOffset. The destination is a local of exactly sizeof bytes.",
+      "evidence": [
+        "native/windows/src/process_identity.hpp:122-145"
+      ],
+      "owner": "dlworrell",
+      "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
+      "reviewed_at": "2026-12-26",
+      "reassess_after": "2027-06-26",
+      "resolution_commit": null
+    },
+    {
+      "finding_id": "aes-sec-001:23fc38fbae19f206dca167aa594de4351f5af62b7cae572030be62cb7c24127d",
+      "source_fingerprint": "sha256:5ccca9433dd546ee9961d0aaec691bd9a5181bcaadf5a58c0ad4b543c22ec728",
+      "path": "native/windows/src/process_identity.hpp",
+      "line": 141,
+      "symbol": "memcpy",
+      "classification": "approved-invariant",
+      "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
+      "invariant": "optOffset <= size and size - optOffset >= 72 are checked first, and the copy reads bytes 68 to 69 after optOffset. The destination is a local of exactly sizeof bytes.",
+      "evidence": [
+        "native/windows/src/process_identity.hpp:122-145"
+      ],
+      "owner": "dlworrell",
+      "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
+      "reviewed_at": "2026-12-26",
+      "reassess_after": "2027-06-26",
+      "resolution_commit": null
+    },
+    {
+      "finding_id": "aes-sec-001:e22c0834c9e0525a7200be1d0062daa11ece1e57f6c21b63ae914c71588aa831",
+      "source_fingerprint": "sha256:46f3e2d5e34ee5575139a57d558b2201c7499ec1a2b7a7e9a7ee0fb20ef6fafb",
+      "path": "native/windows/src/process_identity.hpp",
+      "line": 142,
+      "symbol": "memcpy",
+      "classification": "approved-invariant",
+      "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
+      "invariant": "optOffset <= size and size - optOffset >= 72 are checked first, and the copy reads bytes 70 to 71 after optOffset. The destination is a local of exactly sizeof bytes.",
+      "evidence": [
+        "native/windows/src/process_identity.hpp:122-145"
+      ],
+      "owner": "dlworrell",
+      "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
+      "reviewed_at": "2026-12-26",
+      "reassess_after": "2027-06-26",
+      "resolution_commit": null
     }
   ]
 }
