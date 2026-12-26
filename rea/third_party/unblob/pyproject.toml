@@ -59,7 +59,7 @@ docs = [
   "mkdocs-material==9.7.6",
   "mkdocstrings-python>=1.8.0",
   "mkdocstrings>=0.30,<0.31",
-  "pillow>=12.2,<12.3",
+  "pillow>=13,<13.1",
   "pymdown-extensions>=10.15",
 ]
 fuzz = [
@@ -217,6 +217,10 @@ features = [
   "pyo3/abi3-py39",        # https://docs.python.org/3/c-api/stable.html
   "pyo3/extension-module", # This is an extension module
 ]
+
+[tool.uv.dependency-groups]
+check = { requires-python = ">=3.11" }
+docs = { requires-python = ">=3.11" }
 
 [tool.uv.sources]
 taplo = { git = "https://github.com/tamasfe/taplo", tag = "0.10.0" }

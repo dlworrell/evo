@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmod, readFile, stat } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { relative, sep } from "node:path";
 
 import { parseArtifactInventoryEvidence } from "../../../dist/domain/artifactInventoryEvidence.js";
@@ -11,13 +11,41 @@ import {
 
 /** Verify native file roles and permissions on the real compiled bundle fixture. */
 export async function verifyMachOOccurrences(app, executable) {
-  const originalMode = (await stat(executable)).mode & 0o7777;
-  const originalBytes = await readFile(executable);
+  // Hold one descriptor, so the mode, bytes and permission changes all apply
+  // to the same file even if the path is replaced.
+  const handle = await open(executable, "r");
+  try {
+    return await verifyThroughHandle(app, executable, handle);
+  } finally {
+    await handle.close();
+  }
+}
+
+async function readAll(handle) {
+  const { size } = await handle.stat();
+  const bytes = Buffer.alloc(size);
+  let offset = 0;
+  while (offset < size) {
+    const { bytesRead } = await handle.read(
+      bytes,
+      offset,
+      size - offset,
+      offset,
+    );
+    if (bytesRead === 0) break;
+    offset += bytesRead;
+  }
+  return bytes.subarray(0, offset);
+}
+
+async function verifyThroughHandle(app, executable, handle) {
+  const originalMode = (await handle.stat()).mode & 0o7777;
+  const originalBytes = await readAll(handle);
   const logicalPath = relative(app, executable).split(sep).join("/");
   const observations = [];
   try {
     for (const mode of [0o755, 0o644]) {
-      await chmod(executable, mode);
+      await handle.chmod(mode);
       const directEvidence = await artifactCliEvidence(
         "inspect-artifact",
         executable,
@@ -74,7 +102,7 @@ export async function verifyMachOOccurrences(app, executable) {
       });
     }
     assert.equal(observations[0].artifact_id, observations[1].artifact_id);
-    assert.deepEqual(await readFile(executable), originalBytes);
+    assert.deepEqual(await readAll(handle), originalBytes);
     return {
       direct_cli: true,
       contained_cli_mcp: true,
@@ -82,6 +110,6 @@ export async function verifyMachOOccurrences(app, executable) {
       observations,
     };
   } finally {
-    await chmod(executable, originalMode);
+    await handle.chmod(originalMode);
   }
 }

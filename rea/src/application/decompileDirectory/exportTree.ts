@@ -737,7 +737,7 @@ const seedJournal = async (
   );
 };
 
-/** Absent on Windows, where the journal's lstat check is the only guard. */
+/** Absent on Windows, where an lstat after the open is the only guard. */
 const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 
 const JOURNAL_FLAGS = {
@@ -785,22 +785,35 @@ const journalReadError = (cause: unknown): AnalysisInputError =>
       )
     : outputDirectoryAccessError("The decompile journal could not be read.");
 
+/**
+ * Read the journal only when it is a regular file, not a symlink. The file is
+ * opened first and checked on its descriptor, so no name check precedes the
+ * use (CodeQL js/file-system-race): O_NOFOLLOW refuses a symlink and
+ * O_NONBLOCK keeps a FIFO from stalling the open. Where O_NOFOLLOW does not
+ * exist (Windows), the name is checked for a symlink after the open.
+ */
 const readJournal = async (
   root: string,
   identity: ExportIdentity,
   resources: ExportResources,
 ): Promise<Result<OpenedJournal, AnalysisError>> => {
   const path = join(root, DECOMPILE_DIRECTORY_JOURNAL_NAME);
-  const listed = await lstat(path).catch((cause: unknown) => cause);
-  if (!isStat(listed) || !listed.isFile()) return err(journalReadError(listed));
-  const handle = await open(path, constants.O_RDONLY | NO_FOLLOW).catch(
-    (cause: unknown) => cause,
-  );
+  const handle = await open(
+    path,
+    constants.O_RDONLY | NO_FOLLOW | (constants.O_NONBLOCK ?? 0),
+  ).catch((cause: unknown) => cause);
   if (!isFileHandle(handle)) return err(journalReadError(handle));
   const close = resources.ownFile(handle, path);
-  const parsed = await readOpenedJournal(handle).catch((cause: unknown) =>
-    err(journalReadError(cause)),
-  );
+  const named =
+    NO_FOLLOW === 0
+      ? await lstat(path).catch((cause: unknown) => cause)
+      : undefined;
+  const parsed =
+    isStat(named) && named.isSymbolicLink()
+      ? err(journalReadError(undefined))
+      : await readOpenedJournal(handle).catch((cause: unknown) =>
+          err(journalReadError(cause)),
+        );
   if (!(await close())) return err(journalReadError(undefined));
   if (!parsed.ok) return parsed;
 

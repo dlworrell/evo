@@ -34,6 +34,13 @@ if (process.platform !== "win32")
   throw new Error(
     "Windows native conformance requires a real Windows x64 host.",
   );
+// Swap only the first backslash, so the path keeps both separators. This tests
+// mixed-separator admission; it is not escaping.
+function mixedSeparatorPath(path) {
+  const index = path.indexOf("\\");
+  return index < 0 ? path : `${path.slice(0, index)}/${path.slice(index + 1)}`;
+}
+
 const packageRoot = resolve(process.argv[2] ?? ".");
 const { quoteWindowsProcessArgument: quote } = await import(
   pathToFileURL(join(packageRoot, "dist/windows/WindowsOwnedProcess.js"))
@@ -343,7 +350,7 @@ process.stdout.write(JSON.stringify({executable:basename(process.execPath),abiVe
     try {
       for (const requested of [
         source.replaceAll("\\", "/"),
-        source.replace(/\\/u, "/"),
+        mixedSeparatorPath(source),
       ]) {
         const admitted = native.call("open", [requested]);
         try {
@@ -552,7 +559,7 @@ process.stdout.write(JSON.stringify({executable:basename(process.execPath),abiVe
     assert.equal(await exists(driveRootRuntime.path), false);
     report.controls.driveRootRuntimeParent = true;
     const snapshotOwner = WindowsPrivateRuntime.create(
-      workspace.replace(/\\/u, "/"),
+      mixedSeparatorPath(workspace),
       "single-flight-",
     );
     assertObservedFilesystem(snapshotOwner.observation);

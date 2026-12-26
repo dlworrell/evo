@@ -7,5 +7,10 @@
     "metro": "0.87.0",
     "metro-babel-transformer": "0.87.0",
     "metro-runtime": "0.87.0"
+  },
+  "overrides": {
+    "browserslist": "4.28.7",
+    "image-size": "2.0.3",
+    "ws": "7.5.14"
   }
 }
