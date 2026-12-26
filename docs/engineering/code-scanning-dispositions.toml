@@ -1,0 +1,1211 @@
+# Code scanning dispositions
+#
+# Every CodeQL alert that EVO does not fix has one entry here: which alert, how
+# many of them, the GitHub dismissal reason and why. The count is exact, so a
+# new alert in a listed file is not covered. "won't fix" also needs a waiver in
+# docs/engineering/CODE-SCANNING-WAIVERS.md.
+#
+# tools/ci_security/dispositions.py checks this file against a scan. The
+# "Code scanning dispositions" workflow dismisses the listed alerts when the
+# owner runs it.
+schema = "evo.code-scanning-dispositions.v1"
+
+[[alert]]
+path = "rea/bridge/ghidra/ReaGhidraBridge.java"
+rule = "java/regex-injection"
+count = 1
+reason = "won't fix"
+comment = "Regex search is the feature, so the pattern comes from the caller. Each value is matched under a 10 second limit and a slow match fails with regex_search_timed_out."
+waiver = "CSW-002"
+
+[[alert]]
+path = "rea/scripts/build-windows-native.mjs"
+rule = "js/http-to-file-access"
+count = 1
+reason = "won't fix"
+comment = "Writing a verified download to disk is this maintainer script's job. The archive must match its published SHA-256 before it is written."
+waiver = "CSW-003"
+
+[[alert]]
+path = "rea/scripts/ci/npm-release.mjs"
+rule = "js/file-access-to-http"
+count = 1
+reason = "won't fix"
+comment = "Upstream's release job asks the npm registry about the version named in package.json. EVO does not run it and the value is public."
+waiver = "CSW-003"
+
+[[alert]]
+path = "rea/scripts/generate-wpf-baml-known-types.mjs"
+rule = "js/http-to-file-access"
+count = 1
+reason = "won't fix"
+comment = "A maintainer runs this generator by hand. Each source is fetched at a pinned commit and must match a recorded SHA-256 before use."
+waiver = "CSW-003"
+
+[[alert]]
+path = "rea/scripts/verify-real-ghidra-decompile-timeout.mjs"
+rule = "js/clear-text-logging"
+count = 1
+reason = "used in tests"
+comment = "A verifier prints its own report. The environment value in it is the JVM heap limit GHIDRA_HEADLESS_MAXMEM, not a secret."
+
+[[alert]]
+path = "rea/scripts/verify/clients/anthropic-model-fixture.mjs"
+rule = "js/http-to-file-access"
+count = 1
+reason = "used in tests"
+comment = "A local mock model server logs the requests it receives into a temporary folder. It runs only in client tests."
+
+[[alert]]
+path = "rea/scripts/verify/clients/gemini-model-fixture.mjs"
+rule = "js/http-to-file-access"
+count = 1
+reason = "used in tests"
+comment = "A local mock model server logs the requests it receives into a temporary folder. It runs only in client tests."
+
+[[alert]]
+path = "rea/scripts/verify/clients/model-fixture.mjs"
+rule = "js/http-to-file-access"
+count = 1
+reason = "used in tests"
+comment = "A local mock model server logs the requests it receives into a temporary folder. It runs only in client tests."
+
+[[alert]]
+path = "rea/src/application/ClientRegistrationIdentity.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "won't fix"
+comment = "Reads npm's small .cmd shim after a type and size check. The length is checked again on the bytes read, so a swapped file can only be refused."
+waiver = "CSW-004"
+
+[[alert]]
+path = "rea/src/application/InstalledReaPackage.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "won't fix"
+comment = "Reads package.json after a type and size check. The decision uses only the bytes read, so a swapped file can only make this one read larger or fail."
+waiver = "CSW-004"
+
+[[alert]]
+path = "rea/src/application/McpClientRegistration.formats.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/src/application/Uninstall.ts"
+rule = "js/user-controlled-bypass"
+count = 1
+reason = "false positive"
+comment = "The condition skips a project folder that has no configuration file, for the user who runs the uninstall. It guards no permission."
+
+[[alert]]
+path = "rea/src/application/environment/environmentCompare.ts"
+rule = "js/unvalidated-dynamic-method-call"
+count = 1
+reason = "false positive"
+comment = "The checker comes from a Map of the served tools. A name that is not in the Map returns not-served before this call."
+
+[[alert]]
+path = "rea/src/application/ntfs/NtfsJournalPaging.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/src/artifacts/HexRecordArtifactReader.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/src/cli/updateNotice.ts"
+rule = "js/http-to-file-access"
+count = 1
+reason = "false positive"
+comment = "The registry value is written only after parseVersion accepts it as a version, as JSON, to one fixed cache path of this user."
+
+[[alert]]
+path = "rea/src/domain/analysisErrorPresentation.ts"
+rule = "js/user-controlled-bypass"
+count = 2
+reason = "false positive"
+comment = "The conditions choose which error supplies the advice text shown to the user. They guard no permission."
+
+[[alert]]
+path = "rea/src/domain/analysisView/artifactInventoryView.ts"
+rule = "js/unvalidated-dynamic-method-call"
+count = 1
+reason = "false positive"
+comment = "root_format is checked by a fixed enum before this lookup, so it can only select an entry of the constant table or nothing."
+
+[[alert]]
+path = "rea/src/domain/desktop/appTaskDraftLineGuards.ts"
+rule = "js/incomplete-multi-character-sanitization"
+count = 1
+reason = "false positive"
+comment = "This classifies lines of draft text. The result is not used as HTML, so there is nothing to sanitize."
+
+[[alert]]
+path = "rea/src/domain/propertyListXmlText.ts"
+rule = "js/user-controlled-bypass"
+count = 2
+reason = "false positive"
+comment = "The conditions are parser steps over XML text. They decide how text is read and guard no permission."
+
+[[alert]]
+path = "rea/src/dotnet/ManagedSnapshot.ts"
+rule = "js/user-controlled-bypass"
+count = 4
+reason = "false positive"
+comment = "The conditions add details to an error after a cancelled read or a failed close. An identity check that the caller asked for always runs."
+
+[[alert]]
+path = "rea/src/filesystem/RegularFile.ts"
+rule = "js/insecure-temporary-file"
+count = 1
+reason = "false positive"
+comment = "This opens an existing file for reading only and creates nothing. The temporary paths that reach it come from tests."
+
+[[alert]]
+path = "rea/src/filesystem/callerPath.ts"
+rule = "js/shell-command-constructed-from-input"
+count = 1
+reason = "false positive"
+comment = "This only joins path segments. The shell command that the scanner links to it is an argument-list call inside a test."
+
+[[alert]]
+path = "rea/src/flutter/FlutterBuildProvider.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "false positive"
+comment = "REA reopens a file it created exclusively in its own private snapshot folder, so no one else can swap it."
+
+[[alert]]
+path = "rea/src/ghidra/GhidraClient.ts"
+rule = "js/user-controlled-bypass"
+count = 1
+reason = "false positive"
+comment = "The condition adds cleanup details to an error report. It guards no permission."
+
+[[alert]]
+path = "rea/src/ghidra/GhidraInventoryValues.test.ts"
+rule = "js/incomplete-sanitization"
+count = 2
+reason = "used in tests"
+comment = "The test changes one escape in an address on purpose, to check that the parser refuses the altered form."
+
+[[alert]]
+path = "rea/src/hopper/HopperFileOffset.ts"
+rule = "js/insecure-temporary-file"
+count = 1
+reason = "false positive"
+comment = "This opens an existing file for reading only and creates nothing. The temporary paths that reach it come from tests."
+
+[[alert]]
+path = "rea/src/native/SignatureTargetBinding.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "false positive"
+comment = "The file is opened without following links and its identity is compared with the earlier check. A swapped file is refused."
+
+[[alert]]
+path = "rea/src/process/AubeBinShim.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "won't fix"
+comment = "Reads a small launcher shim after a type and size check. The length is checked again on the bytes read, so a swapped file can only be refused."
+waiver = "CSW-004"
+
+[[alert]]
+path = "rea/src/process/ExecFileOutput.test.ts"
+rule = "js/bad-code-sanitization"
+count = 8
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/src/process/RegexMatcher.test.ts"
+rule = "js/redos"
+count = 1
+reason = "used in tests"
+comment = "The slow pattern is deliberate. The test proves that the matcher stops at its time limit."
+
+[[alert]]
+path = "rea/src/process/capture/FilesystemSnapshot.test.ts"
+rule = "js/file-system-race"
+count = 2
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/src/resources/SafeOutputTree.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "false positive"
+comment = "REA reopens its own output without following links, compares its identity with the file it created, then checks the hash."
+
+[[alert]]
+path = "rea/src/windows/WindowsPrivateRuntime.ts"
+rule = "js/user-controlled-bypass"
+count = 1
+reason = "false positive"
+comment = "During cleanup, the condition cancels a snapshot that is still running. It guards no permission."
+
+[[alert]]
+path = "rea/tests/acceptance/applications/applicationWorkflowCli.test.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/acceptance/setup/hermesClientSetup.test.ts"
+rule = "js/file-system-race"
+count = 2
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/acceptance/setup/launchEnvironmentDiagnostics.test.ts"
+rule = "js/file-system-race"
+count = 4
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/acceptance/setup/qwenProfileSetup.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/android/androidMappingFile.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/binaryDiagnostics/recordedCrashProvider.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/browser/browserProcessStartup.test.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/boundary/browser/sazWebCapture.test.ts"
+rule = "js/insufficient-password-hash"
+count = 1
+reason = "used in tests"
+comment = "The test hashes the bytes of a capture file to compare them with the recorded SHA-256. No password is stored."
+
+[[alert]]
+path = "rea/tests/boundary/cli/ampRegistrationPreservation.test.ts"
+rule = "js/file-system-race"
+count = 2
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/cli/cliRetainedEvidence.test.ts"
+rule = "js/file-system-race"
+count = 6
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/cli/cliSetup.test.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/boundary/cli/cliSetup.test.ts"
+rule = "js/file-system-race"
+count = 3
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/cli/clientProfileLifecycle.test.ts"
+rule = "js/file-system-race"
+count = 3
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/cli/clientProfiles.test.ts"
+rule = "js/file-system-race"
+count = 3
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/cli/defaultAmpRegistration.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/cli/dispatcher.test.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/boundary/cli/environmentBundleDestinationCli.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/cli/environmentExportInputsCli.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/cli/javascriptBundlerRuntimeScopes.test.ts"
+rule = "js/bad-code-sanitization"
+count = 5
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/boundary/cli/mcpAddClientPolicy.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/cli/mcpAddDiscovery.test.ts"
+rule = "js/file-system-race"
+count = 3
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/cli/mcpAddOptionValidation.test.ts"
+rule = "js/file-system-race"
+count = 2
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/cli/nativeSignatureCli.test.ts"
+rule = "js/incomplete-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test escapes the parentheses of a fixed sample string to build the pattern it expects. The string has no backslash."
+
+[[alert]]
+path = "rea/tests/boundary/cli/setupToolCatalog.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/analysisSnapshot.test.ts"
+rule = "js/file-system-race"
+count = 2
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/aubeBinShimRegistration.test.ts"
+rule = "js/indirect-command-line-injection"
+count = 1
+reason = "used in tests"
+comment = "The test runs a launcher that it wrote into its own temporary folder, as an argument list with no shell."
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/aubeBinShimRegistration.test.ts"
+rule = "js/shell-command-injection-from-environment"
+count = 1
+reason = "used in tests"
+comment = "The test runs a launcher that it wrote into its own temporary folder, as an argument list with no shell."
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/boundedFileBytes.test.ts"
+rule = "js/file-system-race"
+count = 5
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/ciChangeScope.test.ts"
+rule = "js/redos"
+count = 1
+reason = "used in tests"
+comment = "The pattern reads the npm commands in this repository's own workflow files. It never sees outside text."
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/clientConfigurationTransactions.test.ts"
+rule = "js/file-system-race"
+count = 2
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/directoryArtifactReaderOpen.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/dotnetBundleArtifacts.test.ts"
+rule = "js/file-system-race"
+count = 3
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/electronFileScope.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/flutterBuildProvider.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/inesArtifact.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/zip64LeadingBytes.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/javascript/mainModuleSource.test.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/boundary/mcp/deferredRuntime.test.ts"
+rule = "js/bad-code-sanitization"
+count = 2
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/boundary/mcp/selectedSnapshotCleanupMcp.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/mcp/successEvidenceLifecycleMcp.test.ts"
+rule = "js/file-system-race"
+count = 2
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/process/adbDescriptorPressure.test.ts"
+rule = "js/shell-command-injection-from-environment"
+count = 1
+reason = "used in tests"
+comment = "A fixed shell line lowers the open file limit and then runs the test program. Paths are passed as separate arguments."
+
+[[alert]]
+path = "rea/tests/boundary/process/gpuDescriptorPressure.test.ts"
+rule = "js/shell-command-injection-from-environment"
+count = 1
+reason = "used in tests"
+comment = "A fixed shell line lowers the open file limit and then runs the test program. Paths are passed as separate arguments."
+
+[[alert]]
+path = "rea/tests/boundary/process/ownedDebuggerSession.test.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/boundary/process/packageUpdateRegistryFailure.test.ts"
+rule = "js/bad-code-sanitization"
+count = 8
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/boundary/process/processFilesystemCoverageAdapters.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/process/regexMatcher.test.ts"
+rule = "js/redos"
+count = 1
+reason = "used in tests"
+comment = "The slow pattern is deliberate. The test proves that the matcher stops at its time limit."
+
+[[alert]]
+path = "rea/tests/boundary/process/verifierCommandSemantics.test.ts"
+rule = "js/file-system-race"
+count = 3
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/providers/hopper/hopperClient.helperFailure.test.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/boundary/providers/hopper/linuxPrivateDisplay.test.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/boundary/providers/kuna/kunaQueryWork.test.ts"
+rule = "js/redos"
+count = 1
+reason = "used in tests"
+comment = "The slow pattern is deliberate. The test proves that a slow search can be stopped."
+
+[[alert]]
+path = "rea/tests/boundary/providers/native/lldbCallTracerFailures.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/providers/native/nativeSignatureTargetBinding.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/boundary/sqlite/sqliteDatabaseProvider.test.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/boundary/sqlite/sqliteDatabaseSnapshot.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/composition/directAnalysisCleanup.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/conformance/ghidra/riscv-checks.mjs"
+rule = "js/incomplete-multi-character-sanitization"
+count = 1
+reason = "used in tests"
+comment = "This removes a symbol label such as <main+4> from disassembly text for a comparison. The result is never shown as HTML."
+
+[[alert]]
+path = "rea/tests/conformance/package/conformanceFixtureVerifier.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/conformance/readiness/javascript-cli/index.js"
+rule = "js/reflected-xss"
+count = 1
+reason = "used in tests"
+comment = "A sample app for the readiness test. It answers in JSON on 127.0.0.1 and has no page that could run a script."
+
+[[alert]]
+path = "rea/tests/fixtures/apktoolProcessTree.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/fixtures/fakeAgentEnvComputer.ts"
+rule = "js/file-system-race"
+count = 2
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/fixtures/fakeCommandNotes.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/fixtures/fakeHopper.mjs"
+rule = "js/resource-exhaustion"
+count = 2
+reason = "used in tests"
+comment = "The fake Hopper server delays or pads a reply by the amount its own test asks for."
+
+[[alert]]
+path = "rea/tests/fixtures/fakeHopper.mjs"
+rule = "js/user-controlled-bypass"
+count = 6
+reason = "used in tests"
+comment = "The fake Hopper server picks a scripted reply by method name. Its token check is itself part of the test."
+
+[[alert]]
+path = "rea/tests/fixtures/idaVerifierCleanup.mjs"
+rule = "js/clear-text-logging"
+count = 1
+reason = "used in tests"
+comment = "The fixture prints fixed sample values. The path in it, /inert/config, is not a real setting."
+
+[[alert]]
+path = "rea/tests/fixtures/javascriptMetroContext.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/process-global/artifactFileSourceLifecycle.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/process-global/gpuFileLifetime.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/process-global/portableCommand.test.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/process-global/processObservationCommandFinalization.test.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/tests/process-global/referenceSourceCancellation.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/process-global/safeOutputTreeUnicode.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/process-global/setupConfigurationConflicts.test.ts"
+rule = "js/file-system-race"
+count = 1
+reason = "used in tests"
+comment = "The test checks and then reads or changes a file in its own temporary folder. Nothing else uses that folder."
+
+[[alert]]
+path = "rea/tests/process-global/updateMaintenance.test.ts"
+rule = "js/bad-code-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test writes a small script from its own fixed values and temporary paths. JSON.stringify quotes them, and no outside input reaches it."
+
+[[alert]]
+path = "rea/third_party/binwalk/src/structures/common.rs"
+rule = "rust/cleartext-logging"
+count = 1
+reason = "false positive"
+comment = "The logged value is the name of a data type in a SquashFS header table, such as u32. It is not a secret."
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/pwndbg/dbg_mod/gdb/__init__.py"
+rule = "py/incomplete-url-substring-sanitization"
+count = 1
+reason = "false positive"
+comment = "The check only decides whether to print a warning about a slow debug symbol server in the user's own settings. No access depends on it."
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/pwndbg/dbg_mod/lldb/__init__.py"
+rule = "py/incomplete-url-substring-sanitization"
+count = 1
+reason = "false positive"
+comment = "The check only decides whether to print a warning about a slow debug symbol server in the user's own settings. No access depends on it."
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/tests/binaries/host/heap_bugs.x86-64.c"
+rule = "cpp/double-free"
+count = 2
+reason = "used in tests"
+comment = "This program contains memory errors on purpose. It is the sample that tests the debugger heap commands on such errors."
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/tests/binaries/host/heap_bugs.x86-64.c"
+rule = "cpp/use-after-free"
+count = 1
+reason = "used in tests"
+comment = "This program contains memory errors on purpose. It is the sample that tests the debugger heap commands on such errors."
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/tests/binaries/host/heap_bugs.x86-64.c"
+rule = "cpp/world-writable-file-creation"
+count = 1
+reason = "used in tests"
+comment = "This program contains memory errors on purpose. It is the sample that tests the debugger heap commands on such errors."
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/tests/library/gdb/tests/test_attachp.py"
+rule = "py/insecure-temporary-file"
+count = 1
+reason = "used in tests"
+comment = "A debugger test makes a temporary name for a program that it builds and deletes itself."
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/tests/library/gdb/tests/test_command_vmmap.py"
+rule = "py/insecure-temporary-file"
+count = 1
+reason = "used in tests"
+comment = "A debugger test makes a temporary name for a core file that it writes and deletes itself."
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/tests/unit_tests/test_which.py"
+rule = "py/overly-permissive-file"
+count = 1
+reason = "used in tests"
+comment = "The test makes a temporary file executable to check that the which helper finds it."
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/adb/adb.py"
+rule = "py/shell-command-constructed-from-input"
+count = 2
+reason = "false positive"
+comment = "The command is passed as an argument list with no shell, so its text cannot add another command."
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/asm.py"
+rule = "py/overly-permissive-file"
+count = 3
+reason = "won't fix"
+comment = "The ELF or Mach-O file that was just built must be executable. Mode 0755 lets only the owner change it, and it sits in a private temporary folder."
+waiver = "CSW-005"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/data/elf/ret2dlresolve/vuln.c"
+rule = "cpp/static-buffer-overflow"
+count = 1
+reason = "used in tests"
+comment = "This program has a buffer overflow on purpose. It is the sample for the exploit technique that pwntools teaches and tests."
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/elf/elf.py"
+rule = "py/overly-permissive-file"
+count = 1
+reason = "won't fix"
+comment = "The copied ELF file must be executable to run once. Mode 0755 lets only the owner change it, and it has a random temporary name."
+waiver = "CSW-005"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/elf/elf.py"
+rule = "py/shell-command-constructed-from-input"
+count = 1
+reason = "false positive"
+comment = "The command is passed as an argument list with no shell, so its text cannot add another command."
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/filesystem/path.py"
+rule = "py/insecure-temporary-file"
+count = 1
+reason = "won't fix"
+comment = "Path.mktemp is a public pwntools function that promises a name that does not exist yet. Nothing in this copy calls it."
+waiver = "CSW-006"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/gdb.py"
+rule = "py/shell-command-constructed-from-input"
+count = 2
+reason = "false positive"
+comment = "The command is passed as an argument list with no shell, so its text cannot add another command."
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/tubes/process.py"
+rule = "py/shell-command-constructed-from-input"
+count = 1
+reason = "false positive"
+comment = "The prefix is the matching QEMU program and the command is an argument list. A shell is used only if the caller asks for one."
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/tubes/ssh.py"
+rule = "py/paramiko-missing-host-key-validation"
+count = 1
+reason = "won't fix"
+comment = "pwntools connects to short-lived practice hosts, so it accepts a new host key. Unless ignore_config is set, a changed key for a host in known_hosts is still refused."
+waiver = "CSW-007"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/tubes/ssh.py"
+rule = "py/tarslip"
+count = 1
+reason = "false positive"
+comment = "Fixed in EVO: extraction uses the tar filter. This line is the fallback for old Pythons, which refuses any member outside the target first."
+
+[[alert]]
+path = "rea/third_party/unblob/.github/actions/setup-dependencies/action.yml"
+rule = "actions/code-injection/medium"
+count = 2
+reason = "won't fix"
+comment = "This is unblob's own CI action. GitHub never runs an action from this nested folder in EVO."
+waiver = "CSW-008"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/.github/actions/release-archive/action.yml"
+rule = "actions/code-injection/medium"
+count = 2
+reason = "won't fix"
+comment = "This is WABT's own release action. GitHub never runs an action from this nested folder in EVO."
+waiver = "CSW-008"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/.github/actions/release-archive/action.yml"
+rule = "actions/unpinned-tag"
+count = 2
+reason = "won't fix"
+comment = "This is WABT's own release action. GitHub never runs an action from this nested folder in EVO."
+waiver = "CSW-008"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/docs/demo/wat2wasm/worker.js"
+rule = "js/code-injection"
+count = 1
+reason = "won't fix"
+comment = "The WABT demo page runs the JavaScript that its user types, in that user's own browser worker. EVO does not host the page."
+waiver = "CSW-009"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/docs/demo/wat2wasm/worker.js"
+rule = "js/missing-origin-check"
+count = 1
+reason = "false positive"
+comment = "This is a dedicated Web Worker. Only the page that created it can send it messages, so there is no other origin to check."
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/src/common.cc"
+rule = "cpp/toctou-race-condition"
+count = 1
+reason = "won't fix"
+comment = "A command line tool checks that its input is not a folder and then opens it to read, with the user's own rights. A swap only changes what is read."
+waiver = "CSW-010"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/src/stream.cc"
+rule = "cpp/world-writable-file-creation"
+count = 2
+reason = "won't fix"
+comment = "A command line tool writes the output file its user named. The user's umask sets the final mode, as for any compiler."
+waiver = "CSW-010"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/third_party/gtest/googletest/src/gtest.cc"
+rule = "cpp/path-injection"
+count = 2
+reason = "used in tests"
+comment = "GoogleTest writes its status file to the path that the test runner sets in the environment. It is only built into WABT tests."
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/third_party/ply/doc/makedoc.py"
+rule = "py/redos"
+count = 5
+reason = "won't fix"
+comment = "This script builds PLY's own manual from its own HTML page. It never reads outside input, and EVO does not run it."
+waiver = "CSW-009"
+
+[[alert]]
+path = "rea/third_party/wakaru/playground/src/lib/share.test.ts"
+rule = "js/incomplete-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test encodes the single separator of a link that it has just built, to check that such links still open."
+
+[[alert]]
+path = "rea/third_party/wakaru/playground/src/producer/worker.ts"
+rule = "js/missing-origin-check"
+count = 1
+reason = "false positive"
+comment = "This is a dedicated Web Worker. Only the page that created it can send it messages, so there is no other origin to check."
+
+[[alert]]
+path = "rea/third_party/wakaru/playground/src/wasm/worker.ts"
+rule = "js/missing-origin-check"
+count = 1
+reason = "false positive"
+comment = "This is a dedicated Web Worker. Only the page that created it can send it messages, so there is no other origin to check."
+
+[[alert]]
+path = "rea/third_party/wakaru/scripts/correctness/test262-roundtrip.mjs"
+rule = "js/file-system-race"
+count = 2
+reason = "won't fix"
+comment = "A developer script prepares its own tool folder in the user's checkout. EVO does not run it."
+waiver = "CSW-009"
+
+[[alert]]
+path = "rea/third_party/wakaru/scripts/correctness/test262-roundtrip.mjs"
+rule = "js/shell-command-injection-from-environment"
+count = 1
+reason = "won't fix"
+comment = "A developer script starts npm tools through cmd.exe on Windows, with arguments it builds itself. EVO does not run it."
+waiver = "CSW-009"
+
+[[alert]]
+path = "rea/third_party/wakaru/scripts/repro/vue-public-corpus/run.mjs"
+rule = "js/indirect-command-line-injection"
+count = 1
+reason = "won't fix"
+comment = "A developer script runs build tools from an argument list that it writes itself. EVO does not run it."
+waiver = "CSW-009"
+
+[[alert]]
+path = "rea/third_party/wakaru/scripts/repro/vue-public-corpus/run.mjs"
+rule = "js/shell-command-injection-from-environment"
+count = 1
+reason = "won't fix"
+comment = "A developer script runs build tools from an argument list that it writes itself. EVO does not run it."
+waiver = "CSW-009"
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/client-side-unvalidated-url-redirection"
+count = 4
+reason = "used in tests"
+comment = "Generated webpack output, kept only as input for the decompiler tests. No page loads it and EVO never runs it."
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/incomplete-sanitization"
+count = 1
+reason = "used in tests"
+comment = "Generated webpack output, kept only as input for the decompiler tests. No page loads it and EVO never runs it."
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/prototype-polluting-assignment"
+count = 7
+reason = "used in tests"
+comment = "Generated webpack output, kept only as input for the decompiler tests. No page loads it and EVO never runs it."
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/remote-property-injection"
+count = 44
+reason = "used in tests"
+comment = "Generated webpack output, kept only as input for the decompiler tests. No page loads it and EVO never runs it."
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/unsafe-dynamic-method-access"
+count = 1
+reason = "used in tests"
+comment = "Generated webpack output, kept only as input for the decompiler tests. No page loads it and EVO never runs it."
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/unvalidated-dynamic-method-call"
+count = 6
+reason = "used in tests"
+comment = "Generated webpack output, kept only as input for the decompiler tests. No page loads it and EVO never runs it."
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/xss"
+count = 4
+reason = "used in tests"
+comment = "Generated webpack output, kept only as input for the decompiler tests. No page loads it and EVO never runs it."
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/docs/src/assets/search.js"
+rule = "js/xss-through-dom"
+count = 1
+reason = "won't fix"
+comment = "The script of the mitmproxy manual shows search results from its own index. EVO does not host that manual."
+waiver = "CSW-009"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/examples/contrib/webscanner_helper/test_urlindex.py"
+rule = "py/incomplete-url-substring-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test asserts that a URL appears in generated text. No access decision depends on it."
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/examples/contrib/webscanner_helper/test_urlinjection.py"
+rule = "py/incomplete-url-substring-sanitization"
+count = 5
+reason = "used in tests"
+comment = "The test asserts that a URL appears in generated text. No access decision depends on it."
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/contentviews/_registry.py"
+rule = "py/log-injection"
+count = 1
+reason = "won't fix"
+comment = "The log line prints the unknown view name with repr(), which escapes line breaks. mitmproxy logs what its own user asked for."
+waiver = "CSW-011"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/net/free_port.py"
+rule = "py/bind-socket-all-network-interfaces"
+count = 2
+reason = "won't fix"
+comment = "The socket finds a free port number and is closed at once without accepting a connection. The proxy then binds the address the user chose."
+waiver = "CSW-011"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/net/tls.py"
+rule = "py/insecure-protocol"
+count = 1
+reason = "won't fix"
+comment = "This probes which TLS versions the installed OpenSSL supports. The connection has no peer and sends nothing."
+waiver = "CSW-011"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/proxy/server.py"
+rule = "py/insecure-protocol"
+count = 2
+reason = "won't fix"
+comment = "This is the small demo server at the end of the module, marked INSECURE by its authors. The real proxy sets TLS versions from its options."
+waiver = "CSW-011"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/tools/web/app.py"
+rule = "py/log-injection"
+count = 1
+reason = "won't fix"
+comment = "The log line reports an error in a message from the user's own signed-in web interface."
+waiver = "CSW-011"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/tools/web/app.py"
+rule = "py/stack-trace-exposure"
+count = 1
+reason = "won't fix"
+comment = "The user's own signed-in web interface shows the text of a failed command. It holds the message only, not a stack trace."
+waiver = "CSW-011"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/utils/htpasswd.py"
+rule = "py/weak-sensitive-data-hashing"
+count = 1
+reason = "won't fix"
+comment = "Apache defines its {SHA} password entries as SHA-1, so reading them needs SHA-1. New entries can use bcrypt, which is also supported."
+waiver = "CSW-011"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/test/mitmproxy/addons/test_asgiapp.py"
+rule = "py/reflective-xss"
+count = 1
+reason = "used in tests"
+comment = "The test web app echoes its request on purpose, to check the bridge between mitmproxy and such apps."
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/test/mitmproxy/addons/test_tlsconfig.py"
+rule = "py/insecure-protocol"
+count = 1
+reason = "used in tests"
+comment = "The test makes TLS connections with old versions allowed, to check how the proxy handles them."
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/test/mitmproxy/proxy/layers/test_tls.py"
+rule = "py/insecure-protocol"
+count = 2
+reason = "used in tests"
+comment = "The test makes TLS connections with old versions allowed, to check how the proxy handles them."
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/test/mitmproxy/tools/console/test_integration.py"
+rule = "py/incomplete-url-substring-sanitization"
+count = 1
+reason = "used in tests"
+comment = "The test asserts that a URL appears on the screen. No access decision depends on it."
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/web/src/js/ducks/options.ts"
+rule = "js/remote-property-injection"
+count = 1
+reason = "false positive"
+comment = "The option names come from the user's own mitmproxy process, and the state they are copied into is plain display data."
+
+[[alert]]
+path = "src/project_provider_sandbox.c"
+rule = "cpp/path-injection"
+count = 1
+reason = "false positive"
+comment = "The value is a process ID read from /proc with %ld and written back into a /proc path with %ld. It can only hold digits, so it cannot select another file."
+
+[[alert]]
+path = "src/project_provider_sandbox.c"
+rule = "cpp/uncontrolled-process-operation"
+count = 1
+reason = "won't fix"
+comment = "Running the project's declared command inside the bwrap sandbox is this function's job. The command is an argument list, never a shell string."
+waiver = "CSW-001"
+
+[[alert]]
+path = "tests/product_cli_test.c"
+rule = "cpp/world-writable-file-creation"
+count = 1
+reason = "used in tests"
+comment = "The test makes its own fixture folder 0777 to prove that EVO refuses a shared writable output parent, then restores 0700."

@@ -218,3 +218,34 @@ head commit, whatever event produced them.
   (`refs/heads/fitment`, `refs/heads/main`), not under a pull request merge
   ref.
 - `archive-audit` runs only on pull requests and is unchanged.
+
+## Amendment 3 (2026-12-26): every open alert gets a fix or a recorded reason
+
+Status: Proposed. The owner accepts it by merging the pull request that adds it.
+
+### Context
+
+CodeQL stays report-only (Catylist ADR-0009), and nothing carried its results
+back into the work. By 2026-12-26, 319 code scanning alerts were waiting on
+`fitment` and 127 dependency alerts on `main`. The owner asked for each one to
+be fixed in the way its authors intended, or waived with a reason and a plan.
+
+### Decision
+
+1. `docs/engineering/code-scanning-dispositions.toml` lists every alert that is
+   not fixed: path, rule, exact count, dismissal reason and comment. "Won't
+   fix" also needs a waiver in `docs/engineering/CODE-SCANNING-WAIVERS.md`.
+2. The CodeQL jobs compare each scan with that list and warn about any result
+   it does not cover. This stays report-only, like the rest of the profile.
+3. The owner starts the `Code scanning dispositions` workflow to dismiss the
+   listed alerts on `main`. It prints its plan unless `apply` is on, and it
+   never runs by itself. One alert more than the count leaves all of that path
+   and rule open.
+
+### Consequences
+
+- A new alert shows up as a warning in the change that brings it in, and stays
+  open in the Security tab until someone fixes it or records a reason.
+- No path or rule is excluded from the scans, and nothing blocks that did not
+  block before.
+- A change to a listed file may need a new count.
