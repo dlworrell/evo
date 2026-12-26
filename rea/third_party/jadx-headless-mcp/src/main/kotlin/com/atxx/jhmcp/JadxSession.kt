@@ -17,6 +17,7 @@ import jadx.core.xmlgen.ResContainer
 import org.slf4j.LoggerFactory
 import java.io.Closeable
 import java.io.File
+import java.nio.file.Files
 import java.util.Collections
 import java.util.concurrent.Callable
 import java.util.concurrent.CancellationException
@@ -741,8 +742,7 @@ class JadxSession private constructor(
                 extractXapkBaseIfNoManifest(file) ?: file
             } else file
 
-            val outDir = File(System.getProperty("java.io.tmpdir"), "jhmcp-${System.nanoTime()}")
-            outDir.mkdirs()
+            val outDir = Files.createTempDirectory("jhmcp-").toFile()
             outDir.deleteOnExit()
 
             val threads = options.resolvedThreads()
@@ -806,8 +806,7 @@ class JadxSession private constructor(
                     .maxByOrNull { it.size }
                     ?: return null
 
-                val outDir = File(System.getProperty("java.io.tmpdir"), "jhmcp-xapk-${System.nanoTime()}")
-                outDir.mkdirs()
+                val outDir = Files.createTempDirectory("jhmcp-xapk-").toFile()
                 outDir.deleteOnExit()
                 val outFile = File(outDir, File(baseEntry.name).name)
                 zip.getInputStream(baseEntry).use { input ->

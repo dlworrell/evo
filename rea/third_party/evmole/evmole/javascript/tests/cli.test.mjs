@@ -94,6 +94,22 @@ test("supports file paths containing spaces", async () => {
   assert.equal(JSON.parse(result.stdout).input.byteLength, 1);
 });
 
+test("rejects missing, unreadable and oversized files", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "evmole cli "));
+  for (const path of [join(directory, "missing.hex"), directory]) {
+    const result = run(["analyze", "--file", path]);
+    assert.equal(result.status, 2);
+    assert.equal(JSON.parse(result.stdout).error.code, "INVALID_REQUEST");
+  }
+  const path = join(directory, "large.hex");
+  await writeFile(path, "0".repeat(16 * 1024 * 1024));
+  const result = run(["analyze", "--file", path]);
+  assert.equal(
+    JSON.parse(result.stdout).error.code,
+    "BYTECODE_TOO_LARGE",
+  );
+});
+
 test("explicit input does not wait for open stdin", async () => {
   const result = await runWithOpenStdin(
     ["analyze", "--bytecode", "0x00"],

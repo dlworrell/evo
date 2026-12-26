@@ -34,6 +34,34 @@ h = logging.StreamHandler(open(os.devnull,'w+'))
 h.setFormatter(logging.Formatter())
 paramiko_log.addHandler(h)
 
+def _extract_remote_tar(tar, directory):
+    """Extracts a tar file that the remote host wrote into ``directory``.
+
+    The remote host chooses the member names, so a member that would be
+    written outside of ``directory`` raises :class:`tarfile.TarError` instead.
+    Symbolic links are kept as they are, but nothing is extracted through them.
+    """
+    if hasattr(tarfile, 'tar_filter'):
+        tar.extractall(directory, filter='tar')
+        return
+
+    # This Python has no extraction filters.
+    links = set()
+
+    def is_outside(name):
+        parts = [part for part in name.split('/') if part not in ('', '.')]
+        parents = ['/'.join(parts[:i]) for i in range(1, len(parts) + 1)]
+        return name.startswith('/') or '..' in parts or bool(links.intersection(parents))
+
+    members = []
+    for member in tar:
+        if is_outside(member.name) or (member.islnk() and is_outside(member.linkname)):
+            raise tarfile.ExtractError('Refusing to extract %r outside of %r' % (member.name, directory))
+        if member.issym():
+            links.add('/'.join(part for part in member.name.split('/') if part not in ('', '.')))
+        members.append(member)
+    tar.extractall(directory, members)
+
 class ssh_channel(sock):
 
     #: Parent :class:`ssh` object
@@ -1501,8 +1529,8 @@ from ctypes import *; libc = CDLL('libc.so.6'); print(libc.getenv(%r))
                 self.unlink(remote_tar)
             else:
                 self.system(b'rm ' + sh_string(remote_tar)).wait()
-            tar = tarfile.open(local_tar.name)
-            tar.extractall(local)
+            with tarfile.open(local_tar.name) as tar:
+                _extract_remote_tar(tar, local)
 
 
     def upload_data(self, data, remote):
@@ -1591,14 +1619,14 @@ from ctypes import *; libc = CDLL('libc.so.6'); print(libc.getenv(%r))
         msg = "Uploading %r to %r" % (basename,remote)
         with self.waitfor(msg):
             # Generate a tarfile with everything inside of it
-            local_tar  = tempfile.mktemp()
-            with tarfile.open(local_tar, 'w:gz') as tar:
+            local_tar  = tempfile.NamedTemporaryFile(suffix='.tar.gz')
+            with tarfile.open(local_tar.name, 'w:gz') as tar:
                 tar.add(local, basename)
 
             # Upload and extract it
             with context.local(log_level='error'):
                 remote_tar = self.mktemp('--suffix=.tar.gz')
-                self.upload_file(local_tar, remote_tar)
+                self.upload_file(local_tar.name, remote_tar)
 
                 untar = self.run(b'cd %s && tar -xzf %s' % (sh_string(remote), sh_string(remote_tar)))
                 message = untar.recvrepeat(2)
