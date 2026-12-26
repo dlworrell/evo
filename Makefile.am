@@ -650,5 +650,62 @@ EXTRA_DIST = \
 	tests/fixtures/project-ingestion/autotools/project/tests/value_test.c \
 	tests/fixtures/project-ingestion/autotools/project/tests/value_benchmark.c \
 	tests/fuzz/checkpoint_fuzz.c \
+	docs/adr/ADR-0000-catylist-code-of-conduct.md \
+	docs/adr/ADR-0001-library-boundary-and-build-system.md \
+	docs/adr/ADR-0002-deterministic-rng-and-population-initialization.md \
+	docs/adr/ADR-0003-prime-and-elliptic-seed-schedules.md \
+	docs/adr/ADR-0004-generation-zero-validation-and-evaluation.md \
+	docs/adr/ADR-0005-generation-zero-public-run-integration.md \
+	docs/adr/ADR-0006-deterministic-tournament-selection.md \
+	docs/adr/ADR-0007-deterministic-crossover-dispatch.md \
+	docs/adr/ADR-0008-deterministic-mutation-dispatch.md \
+	docs/adr/ADR-0009-bounded-child-population-ownership.md \
+	docs/adr/ADR-0010-versioned-operator-substreams-and-parent-pair-planning.md \
+	docs/adr/ADR-0011-deterministic-complete-pair-child-production.md \
+	docs/adr/ADR-0012-deterministic-odd-tail-elite-cloning.md \
+	docs/adr/ADR-0013-deterministic-produced-child-evaluation.md \
+	docs/adr/ADR-0014-atomic-generation-advancement.md \
+	docs/adr/ADR-0015-bounded-public-multigeneration-run.md \
+	docs/adr/ADR-0016-layered-source-to-source-c-optimizer.md \
+	docs/adr/ADR-0017-explicit-public-termination-reason.md \
+	docs/adr/ADR-0018-bounded-generation-statistics.md \
+	docs/adr/ADR-0019-read-only-generation-observer.md \
+	docs/adr/ADR-0020-deterministic-application-requested-stopping.md \
+	docs/adr/ADR-0021-versioned-fitness-comparison-policy.md \
+	docs/adr/ADR-0022-bounded-deterministic-diversity.md \
+	docs/adr/ADR-0023-deterministic-convergence-and-stagnation.md \
+	docs/adr/ADR-0024-generalized-deterministic-elite-preservation.md \
+	docs/adr/ADR-0025-stable-rank-based-parent-selection.md \
+	docs/adr/ADR-0026-human-readable-abstraction-and-audit-projection.md \
+	docs/adr/ADR-0027-reference-byte-genome-operators.md \
+	docs/adr/ADR-0028-evidence-driven-adaptive-mutation.md \
+	docs/adr/ADR-0029-opt-in-secure-erasure-lifecycle.md \
+	docs/adr/ADR-0030-versioned-checkpoint-and-deterministic-resume.md \
+	docs/adr/ADR-0031-deterministic-population-storage-recycling.md \
+	docs/adr/ADR-0032-deterministic-bounded-parallel-evaluation.md \
+	docs/adr/ADR-0033-reproducible-core-benchmark-evidence.md \
+	docs/adr/ADR-0042-structured-recipe-evolution.md \
+	docs/adr/ADR-0043-bounded-parallel-source-orchestration.md \
+	docs/adr/ADR-0046-rea-assisted-recovery-and-source-admission.md \
+	docs/adr/ADR-0048-evo-rea-build-runner-and-encrypted-source-vault.md \
+	docs/adr/ADR-0049-language-matched-security-checks.md \
+	docs/specs/EVO-001-library-contract.md \
+	docs/specs/EVO-002-source-optimizer-contract.md \
+	docs/specs/EVO-004-rea-recovery-integration-contract.md \
+	docs/schemas/evo-project-orchestration-v1.schema.json \
+	docs/schemas/evo-project-search-orchestration-trace-v1.schema.json \
+	docs/schemas/evo-project-search-v1.schema.json \
+	docs/engineering/version-surfaces.md \
+	docs/architecture.md \
+	docs/roadmap.md \
+	LICENSE \
+	LICENSES/Apache-2.0.txt \
+	NOTICE \
+	CONTRIBUTING.md \
+	scripts/verify-installed-core-version.sh \
+	tests/CMakeLists.txt \
+	tests/validate_project_orchestration.py \
+	tests/validate_project_search.py \
+	SECURITY.md \
 	build-aux/.gitkeep \
 	m4/.gitkeep
