@@ -13,6 +13,8 @@ executable is `evo`. It implements `analyze`, `evolve`, `replay` and `report`.
 The package version is 0.43.0 development; the separately installed reusable C
 core retains compatibility version 0.37.0. [ADR-0050](../adr/ADR-0050-installed-evolution-and-evidence-bundle.md)
 records the decisions behind `evolve`, `replay` and the evidence bundle.
+[EVO-005](../specs/EVO-005-compatibility-contract.md) states what stays compatible
+between versions.
 
 ## Installation and dependencies
 

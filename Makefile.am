@@ -204,6 +204,7 @@ noinst_HEADERS += \
 
 check_PROGRAMS = \
 	tests/evo_smoke_test \
+	tests/evo_core_abi_test \
 	tests/evo_lifecycle_test \
 	tests/evo_population_storage_test \
 	tests/evo_population_recycling_test \
@@ -261,6 +262,9 @@ tests_evo_product_cli_test_LDADD = libevo_project_foundation.la
 
 tests_evo_smoke_test_SOURCES = tests/smoke_test.c
 tests_evo_smoke_test_LDADD = libcatalyst_evo.la -lm
+
+tests_evo_core_abi_test_SOURCES = tests/core_abi_test.c
+tests_evo_core_abi_test_LDADD = libcatalyst_evo.la -lm
 
 tests_evo_lifecycle_test_SOURCES = tests/evo_lifecycle_test.c
 tests_evo_lifecycle_test_LDADD = libcatalyst_evo.la -lm
@@ -695,6 +699,7 @@ EXTRA_DIST = \
 	docs/schemas/evo-project-orchestration-v1.schema.json \
 	docs/schemas/evo-project-search-orchestration-trace-v1.schema.json \
 	docs/schemas/evo-project-search-v1.schema.json \
+	docs/engineering/stability-baseline.json \
 	docs/engineering/version-surfaces.md \
 	docs/architecture.md \
 	docs/roadmap.md \
@@ -707,5 +712,9 @@ EXTRA_DIST = \
 	tests/validate_project_orchestration.py \
 	tests/validate_project_search.py \
 	SECURITY.md \
+	scripts/stability_baseline.py \
+	tests/test_stability_baseline.py \
+	docs/adr/ADR-0051-stability-contract-and-release-baseline.md \
+	docs/specs/EVO-005-compatibility-contract.md \
 	build-aux/.gitkeep \
 	m4/.gitkeep
