@@ -82,8 +82,8 @@ assets, and symbolic links with their targets) and how to get them.
 | pwndbg | <https://github.com/pwndbg/pwndbg> | 2026.09.15 | `55596aa676a2756efb8d67034f31675170eabe48` | MIT, upstream `LICENSE.md` | `pwndbg/pwndbg` | `pwndbg/README.md`, `.github/workflows/real-recorded-crash.yml` |
 | pwntools | <https://github.com/Gallopsled/pwntools> | 4.15.0 | `3ad86ec5adab1abf9781ca7552a6f5d7cff7a33c` | MIT, with GPL and BSD-2-Clause parts under `pwnlib/constants` and `pwnlib/data`; upstream `LICENSE-pwntools.txt` and the `LICENSE.txt` files there | `pwntools/pwntools` | `pwntools/README.md`, `.github/workflows/real-binary-layout.yml` |
 | WABT | <https://github.com/WebAssembly/wabt> | 1.0.42 | `ff0ef7e0009402740c805a9744c09b05be063e48` | Apache-2.0, upstream `LICENSE` | `wabt/wabt` | `wabt/README.md`, `../src/wasm/WabtRelease.ts` |
-| EVMole | <https://github.com/cdump/evmole> | 0.9.3 | `0409707c2efef11a9043f9b4505cad5719054a7e` | MIT, upstream `LICENSE` | `evmole/evmole` | `evmole/README.md`, `../package.json` (`evmole` 0.9.3) |
-| web-network-captures: mitmproxy | <https://github.com/mitmproxy/mitmproxy> | v12.2.3 | `6c09d56e4c29a92f5ad01b03199977584b8ea14f` | MIT, upstream `LICENSE` (`mitmproxy/contrib`: click BSD-3-Clause, imghdr PSF-2.0, Kaitai Struct formats MIT or CC0, wbxml MIT) | `web-network-captures/mitmproxy` | `web-network-captures/README.md`, `.github/workflows/real-web-network-captures.yml` |
+| EVMole | <https://github.com/cdump/evmole> | 0.10.1 | `763f2984f6be5ea33636336e804022c75318a260` | MIT, upstream `LICENSE` | `evmole/evmole` | `evmole/README.md`, `../package.json` (`evmole` 0.10.1) |
+| web-network-captures: mitmproxy | <https://github.com/mitmproxy/mitmproxy> | v12.3.1 | `51c1d6b2d8d3367a773411eb7a3eeccec82b3ea7` | MIT, upstream `LICENSE` (`mitmproxy/contrib`: click BSD-3-Clause, imghdr PSF-2.0, Kaitai Struct formats MIT or CC0, wbxml MIT) | `web-network-captures/mitmproxy` | `web-network-captures/README.md`, `.github/workflows/real-web-network-captures.yml` |
 
 WABT's own git submodules are vendored inside it at WABT's gitlinks, each
 recorded on its own (`--pin-source gitlink:third_party/wabt/wabt`):
