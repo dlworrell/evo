@@ -806,6 +806,48 @@ static evo_project_transformation_status_t evo_clang_ast_shift(
     return EVO_PROJECT_TRANSFORMATION_SUCCESS;
 }
 
+static evo_project_transformation_status_t evo_clang_ast_constant_table(
+    const evo_project_transformation_request_t *request,
+    const unsigned char *source,
+    evo_project_transformation_byte_range_t target,
+    const char *ast,
+    size_t ast_size,
+    evo_project_clang_ast_context_t *context,
+    evo_project_transformation_ast_result_t *result)
+{
+    evo_project_clang_ast_constant_table_t table = {0};
+    evo_project_clang_ast_authority_t authority = {0};
+    const evo_project_transformation_status_t status =
+        evo_project_clang_ast_authorize_constant_table(
+            ast, ast_size, target, &request->limits, &table, &authority);
+
+    if (status != EVO_PROJECT_TRANSFORMATION_SUCCESS) {
+        return status;
+    }
+    if (table.name.start < target.start || table.name.end > target.end) {
+        return EVO_PROJECT_TRANSFORMATION_ERROR_AST_MALFORMED;
+    }
+    context->primary_declaration_identity =
+        evo_clang_ast_declaration_identity(request, source, table.name);
+    if (context->primary_declaration_identity == NULL) {
+        return EVO_PROJECT_TRANSFORMATION_ERROR_OUT_OF_MEMORY;
+    }
+    result->form = table.has_static_storage
+                       ? EVO_PROJECT_AST_STATIC_CONSTANT_TABLE
+                       : EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE;
+    result->primary = table.name;
+    result->operand = table.initializer;
+    result->primary_declaration_identity = context->primary_declaration_identity;
+    result->primary_plain_identifier = true;
+    result->volatile_access = authority.volatile_access;
+    result->contains_macro = authority.contains_macro;
+    result->language_extension = authority.language_extension;
+    result->ambiguous_target = authority.ambiguous_target;
+    result->result_type_matches_primary = true;
+    result->alias_assumption_required = table.address_escapes;
+    return EVO_PROJECT_TRANSFORMATION_SUCCESS;
+}
+
 static bool evo_clang_ast_source_matches_request(
     const evo_project_transformation_request_t *request,
     const unsigned char *source,
@@ -914,6 +956,15 @@ evo_project_transformation_status_t evo_project_clang_ast_provider(
 
     if (strcmp(request->transformation_identity, "catalyst.evo.c.assignment-to-compound") == 0) {
         status = evo_clang_ast_assignment(
+            request,
+            source,
+            target,
+            sandbox.stdout_text,
+            sandbox.stdout_bytes,
+            context,
+            result);
+    } else if (strcmp(request->transformation_identity, "catalyst.evo.c.constant-table-to-static") == 0) {
+        status = evo_clang_ast_constant_table(
             request,
             source,
             target,

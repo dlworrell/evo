@@ -14,6 +14,9 @@ typedef struct evo_project_clang_analysis_context {
     evo_project_declaration_record_t *declarations;
     size_t declaration_count;
     size_t declaration_capacity;
+    evo_project_optimization_record_t *optimization_records;
+    size_t optimization_record_count;
+    size_t optimization_record_capacity;
 } evo_project_clang_analysis_context_t;
 
 /*

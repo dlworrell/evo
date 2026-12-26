@@ -257,7 +257,9 @@
             "double-negated-condition",
             "scalar-condition",
             "unsigned-multiply-power-of-two",
-            "unsigned-shift-power-of-two"
+            "unsigned-shift-power-of-two",
+            "automatic-constant-table",
+            "static-constant-table"
           ]
         },
         "operator": {

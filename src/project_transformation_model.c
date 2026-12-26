@@ -586,6 +586,127 @@ static evo_project_transformation_status_t evo_transform_assignment(
     return status;
 }
 
+/* Only identifiers and spaces may precede the declared table name. */
+static bool evo_transform_plain_specifiers(
+    const unsigned char *source,
+    size_t start,
+    size_t end,
+    bool expect_static)
+{
+    static const char *const rejected[] = {
+        "_Alignas", "_Atomic", "_Thread_local", "auto", "extern", "register", "typedef", "volatile"};
+    size_t position = start;
+    bool is_const = false;
+    bool is_static = false;
+
+    while (position < end) {
+        size_t token = position;
+        size_t length;
+        size_t index;
+
+        while (token < end &&
+               ((source[token] >= (unsigned char)'A' && source[token] <= (unsigned char)'Z') ||
+                (source[token] >= (unsigned char)'a' && source[token] <= (unsigned char)'z') ||
+                (source[token] >= (unsigned char)'0' && source[token] <= (unsigned char)'9') ||
+                source[token] == (unsigned char)'_')) {
+            token += 1U;
+        }
+        length = token - position;
+        if (length == 0U) {
+            if (source[position] != (unsigned char)' ' &&
+                source[position] != (unsigned char)'\t' &&
+                source[position] != (unsigned char)'\n' &&
+                source[position] != (unsigned char)'\r') {
+                return false;
+            }
+            position += 1U;
+            continue;
+        }
+        for (index = 0U; index < sizeof(rejected) / sizeof(rejected[0]);
+             index += 1U) {
+            if (strlen(rejected[index]) == length &&
+                memcmp(source + position, rejected[index], length) == 0) {
+                return false;
+            }
+        }
+        is_const = is_const ||
+                   (length == 5U && memcmp(source + position, "const", 5U) == 0);
+        is_static = is_static ||
+                    (length == 6U && memcmp(source + position, "static", 6U) == 0);
+        position = token;
+    }
+    return is_const && is_static == expect_static;
+}
+
+static evo_project_transformation_status_t evo_transform_constant_table(
+    const unsigned char *source,
+    const evo_project_transformation_ast_result_t *ast,
+    const evo_project_transformation_limits_t *limits,
+    evo_project_transformation_application_owner_t *owner)
+{
+    static const char prefix[] = "static ";
+    const size_t prefix_size = sizeof(prefix) - 1U;
+    const size_t target_size = ast->target.end - ast->target.start;
+    const bool already = ast->form == EVO_PROJECT_AST_STATIC_CONSTANT_TABLE;
+    unsigned char *replacement;
+    evo_project_transformation_status_t status;
+
+    if (ast->operator_kind != EVO_PROJECT_TRANSFORMATION_OPERATOR_NONE ||
+        ast->condition_context != EVO_PROJECT_TRANSFORMATION_CONDITION_NONE ||
+        !ast->primary_plain_identifier || ast->volatile_access ||
+        !ast->result_type_matches_primary ||
+        !evo_transform_range_valid(ast->primary, ast->target, true) ||
+        !evo_transform_range_valid(ast->operand, ast->target, true) ||
+        !evo_transform_range_empty(ast->duplicate_primary) ||
+        !evo_transform_range_empty(ast->literal) ||
+        ast->duplicate_declaration_identity != NULL ||
+        !evo_project_json_text_valid(
+            ast->primary_declaration_identity,
+            limits->max_string_bytes,
+            false) ||
+        !evo_transform_basic_identifier(source, ast->primary) ||
+        ast->primary.end >= ast->operand.start ||
+        source[ast->operand.start] != (unsigned char)'{' ||
+        source[ast->operand.end - 1U] != (unsigned char)'}' ||
+        source[ast->target.end - 1U] != (unsigned char)';' ||
+        !evo_transform_plain_specifiers(
+            source, ast->target.start, ast->primary.start, already)) {
+        return EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE;
+    }
+    if (already) {
+        return evo_transform_prepare_edit(
+            source,
+            ast->target,
+            NULL,
+            0U,
+            EVO_PROJECT_TRANSFORMATION_ALREADY_SATISFIED,
+            limits,
+            owner);
+    }
+    if (target_size > limits->max_replacement_bytes ||
+        prefix_size > limits->max_replacement_bytes - target_size) {
+        return EVO_PROJECT_TRANSFORMATION_ERROR_RESOURCE_LIMIT;
+    }
+    replacement = evo_project_allocate_zeroed(
+        prefix_size + target_size, sizeof(*replacement));
+    if (replacement == NULL) {
+        return EVO_PROJECT_TRANSFORMATION_ERROR_OUT_OF_MEMORY;
+    }
+    (void)memcpy(replacement, prefix, prefix_size);
+    (void)memcpy(
+        replacement + prefix_size, source + ast->target.start, target_size);
+    status = evo_transform_prepare_edit(
+        source,
+        ast->target,
+        replacement,
+        prefix_size + target_size,
+        EVO_PROJECT_TRANSFORMATION_EDIT,
+        limits,
+        owner);
+    evo_project_release(replacement);
+    return status;
+}
+
 static evo_project_transformation_status_t evo_transform_condition(
     const evo_project_recipe_record_t *record,
     const unsigned char *source,
@@ -982,6 +1103,10 @@ evo_project_transformation_status_t evo_project_transformation_model_apply(
             "catalyst.evo.c.assignment-to-compound") == 0) {
         status = evo_transform_assignment(
             record, source, ast, limits, owner);
+    } else if (strcmp(
+                   record->transformation_identity,
+                   "catalyst.evo.c.constant-table-to-static") == 0) {
+        status = evo_transform_constant_table(source, ast, limits, owner);
     } else if (strcmp(
                    record->transformation_identity,
                    "catalyst.evo.c.double-negation-condition") == 0) {

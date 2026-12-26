@@ -58,6 +58,14 @@ static const char *const evo_assignment_preconditions[] = {
     "same-nonvolatile-identifier-lvalue",
     "spelling-location-only"};
 
+static const char *const evo_constant_table_preconditions[] = {
+    "ast-provider-v1",
+    "automatic-const-integer-table",
+    "integer-constant-initializer",
+    "spelling-location-only",
+    "table-address-does-not-escape",
+    "target-free-of-comments"};
+
 static const char *const evo_condition_preconditions[] = {
     "ast-provider-v1",
     "scalar-controlling-expression",
@@ -82,6 +90,20 @@ static const evo_project_transformation_catalogue_entry_t
             sizeof(evo_assignment_preconditions) /
                 sizeof(evo_assignment_preconditions[0]),
             evo_assignment_preconditions,
+            0U,
+            NULL,
+            0U,
+            NULL,
+        },
+        {
+            "catalyst.evo.c.constant-table-to-static",
+            1U,
+            EVO_PROJECT_RECIPE_LOCATION_SPELLING,
+            0U,
+            NULL,
+            sizeof(evo_constant_table_preconditions) /
+                sizeof(evo_constant_table_preconditions[0]),
+            evo_constant_table_preconditions,
             0U,
             NULL,
             0U,
@@ -121,13 +143,16 @@ static const evo_project_transformation_catalogue_entry_t
 static const evo_project_transformation_catalogue_t evo_recipe_catalogue = {
     EVO_PROJECT_TRANSFORMATION_CATALOGUE_SCHEMA_VERSION,
     "catalyst.evo.c.ast-transformations",
-    1U,
+    2U,
     sizeof(evo_recipe_entries) / sizeof(evo_recipe_entries[0]),
     evo_recipe_entries};
 
 static const evo_project_transformation_ast_form_t evo_assignment_forms[] = {
     EVO_PROJECT_AST_ASSIGNMENT_BINARY,
     EVO_PROJECT_AST_ASSIGNMENT_COMPOUND};
+static const evo_project_transformation_ast_form_t evo_constant_table_forms[] = {
+    EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+    EVO_PROJECT_AST_STATIC_CONSTANT_TABLE};
 static const evo_project_transformation_ast_form_t evo_condition_forms[] = {
     EVO_PROJECT_AST_DOUBLE_NEGATED_CONDITION,
     EVO_PROJECT_AST_SCALAR_CONDITION};
@@ -139,6 +164,12 @@ static const char *const evo_assignment_assumptions[] = {
     "assignment-and-rhs-reference-the-same-declaration",
     "compound-assignment-preserves-the-provider-resolved-c-type",
     "lvalue-is-a-plain-nonvolatile-identifier",
+    "target-is-a-spelling-range-without-comments-or-directives"};
+
+static const char *const evo_constant_table_assumptions[] = {
+    "initializer-is-a-list-of-c17-integer-constant-expressions",
+    "table-is-a-const-nonvolatile-automatic-integer-array",
+    "table-is-only-read-through-element-access-or-unevaluated-sizeof",
     "target-is-a-spelling-range-without-comments-or-directives"};
 
 static const char *const evo_condition_assumptions[] = {
@@ -171,6 +202,25 @@ static const evo_project_transformation_capability_t evo_capabilities[] = {
         sizeof(evo_assignment_assumptions) /
             sizeof(evo_assignment_assumptions[0]),
         evo_assignment_assumptions,
+        sizeof(evo_validation_obligations) /
+            sizeof(evo_validation_obligations[0]),
+        evo_validation_obligations,
+        false,
+        false,
+        false,
+        false,
+    },
+    {
+        "catalyst.evo.c.constant-table-to-static",
+        1U,
+        EVO_PROJECT_TRANSFORMATION_PROVIDER_CONTRACT_VERSION,
+        sizeof(evo_constant_table_forms) / sizeof(evo_constant_table_forms[0]),
+        evo_constant_table_forms,
+        "preserve-declaration-spelling-v1",
+        "already-satisfied-no-change-v1",
+        sizeof(evo_constant_table_assumptions) /
+            sizeof(evo_constant_table_assumptions[0]),
+        evo_constant_table_assumptions,
         sizeof(evo_validation_obligations) /
             sizeof(evo_validation_obligations[0]),
         evo_validation_obligations,
@@ -449,7 +499,9 @@ static void evo_generate_registry_json(
         "{\n\"schema\":\"catalyst.evo-c-transformation-catalogue.v1\","
         "\n\"schema_version\":1,\n\"catalogue\":{\"identity\":");
     evo_writer_json_string(writer, evo_recipe_catalogue.identity);
-    evo_writer_text(writer, ",\"version\":1},\n\"ast_evidence_schema_version\":1,");
+    evo_writer_text(writer, ",\"version\":");
+    evo_writer_u64(writer, evo_recipe_catalogue.catalogue_version);
+    evo_writer_text(writer, "},\n\"ast_evidence_schema_version\":1,");
     evo_writer_text(writer, "\n\"source_edit_schema_version\":1,\n\"entries\":[");
     for (index = 0U; index < evo_recipe_catalogue.entry_count; index += 1U) {
         if (index > 0U) {
@@ -494,7 +546,7 @@ static void evo_generate_registry_markdown(
         writer,
         "# EVO C Transformation Catalogue\n\n"
         "- Schema: `catalyst.evo-c-transformation-catalogue.v1`\n"
-        "- Catalogue: `catalyst.evo.c.ast-transformations` version 1\n"
+        "- Catalogue: `catalyst.evo.c.ast-transformations` version 2\n"
         "- AST provider contract: version 1\n"
         "- Reference form: stable capability arrays and direct dispatch\n"
         "- Projection complete: yes\n"
