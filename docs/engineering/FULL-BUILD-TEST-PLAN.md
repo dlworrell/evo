@@ -35,7 +35,7 @@ Pins come from `rea/UPSTREAM.json`, `rea/third_party/README.md`,
 | Component | Language / build | Pin | Built in CI today |
 | --- | --- | --- | --- |
 | EVO | C (Autotools, CMake; gcc and clang) | `dev-daily` | Yes (`ci.yml`, AES-BLD-001 matrix, sanitizers) |
-| REA | TypeScript (npm 11.16.0, turbo, vitest) | upstream `99db80a` (7.0.0 re-ingest planned) | Yes (`rea.yml`); macOS lane `rea-macos.yml` |
+| REA | TypeScript (npm 11.21.3, turbo, vitest) | upstream `rea-agents-7.2.0` (`b945c9c`) | Yes (`rea.yml`); macOS lane `rea-macos.yml` |
 
 ### 2.2 Engines vendored under `rea/third_party/`
 

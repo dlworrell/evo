@@ -1,6 +1,7 @@
 # REA 7.0.0 re-ingest plan
 
-Status: plan for review. Nothing here changes `rea/`. Phase 2 does the re-ingest.
+Status: superseded. EVO went straight to `rea-agents-7.2.0` (EVO #277). The result is
+in `rea/UPSTREAM.json` and `rea/LOCAL-CHANGES.md`. The plan is kept for its analysis.
 Date: 2026-12-04.
 Governing decisions: EVO ADR-0046 Amendment 1 (EVO maintains `rea/`), ADR-0049
 (the `rea/` scope's own checks), and the owner's decision to keep `rea/`
