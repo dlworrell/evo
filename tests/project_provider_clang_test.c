@@ -164,11 +164,14 @@ int main(void)
     static const char plain_source[] = "int main(void) { return 0; }\n";
     static const char *const compile_arguments[] = {
         "cc", "-std=c17", "-c", "main.c"};
+    static const char *const empty_arguments[] = {
+        "cc", "-std=c17", "-c", "empty.c"};
     static const char *const unsafe_arguments[] = {
         "cc", "@response.rsp", "-c", "main.c"};
     char template_path[] = "/tmp/evo-clang-provider-XXXXXX";
     char source_path[512];
     char header_path[512];
+    char empty_path[512];
     char first_identity[1024];
     char first_location[1024];
     char *workspace;
@@ -181,6 +184,15 @@ int main(void)
         .arguments = compile_arguments,
         .command = NULL,
     };
+    const evo_project_compilation_record_t units[] = {
+        unit,
+        {
+            .directory = ".",
+            .file = "empty.c",
+            .command_form = EVO_PROJECT_COMPILE_COMMAND_ARGUMENTS,
+            .argument_count = sizeof(empty_arguments) / sizeof(empty_arguments[0]),
+            .arguments = empty_arguments,
+        }};
     evo_project_analysis_request_t request = {
         .schema_version = EVO_PROJECT_ANALYSIS_SCHEMA_VERSION,
         .baseline_fingerprint = "evo-fnv1a64:0000000000000000",
@@ -326,6 +338,23 @@ int main(void)
             result.optimization_record_count == 0U &&
             result.optimization_records == NULL,
         "a source without an opportunity is valid evidence");
+
+    check(
+        evo_project_format(
+            empty_path, sizeof(empty_path), "%s/empty.c", workspace) > 0 &&
+            write_text(empty_path, ""),
+        "empty source prepared");
+    request.compilation_unit_count = 2U;
+    request.compilation_units = units;
+    result = (evo_project_analysis_provider_result_t){0};
+    status = evo_project_clang_analysis_provider(&request, &context, &result);
+    check(
+        status == EVO_PROJECT_ANALYSIS_SUCCESS && result.completed &&
+            result.declaration_count == 1U,
+        "an empty source file beside another unit is valid evidence");
+    request.compilation_unit_count = 1U;
+    request.compilation_units = &unit;
+    check(unlink(empty_path) == 0, "empty source cleanup");
 
     unit.arguments = unsafe_arguments;
     unit.argument_count = sizeof(unsafe_arguments) / sizeof(unsafe_arguments[0]);
