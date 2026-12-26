@@ -74,7 +74,8 @@ application milestones.
 that change reaches the release branch.** The installed `evo` runs `analyze`,
 `evolve`, `replay` and `report`, writes the sealed evidence bundle, and is proven
 on an oracle project and on an unmodified excerpt of fpgatools through both build
-frontends.
+frontends. An independent security and release review is still open. It does not hold
+these three issues; the owner decides on it with the 1.0 release under #56.
 
 **#56 is in progress.** [EVO-005](specs/EVO-005-compatibility-contract.md) and
 [ADR-0051](adr/ADR-0051-stability-contract-and-release-baseline.md) state and check

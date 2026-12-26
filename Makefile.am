@@ -701,6 +701,8 @@ EXTRA_DIST = \
 	docs/schemas/evo-project-search-v1.schema.json \
 	docs/engineering/stability-baseline.json \
 	docs/engineering/version-surfaces.md \
+	docs/engineering/code-scanning-dispositions.toml \
+	docs/engineering/CODE-SCANNING-WAIVERS.md \
 	docs/architecture.md \
 	docs/roadmap.md \
 	LICENSE \

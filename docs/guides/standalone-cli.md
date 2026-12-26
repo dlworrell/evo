@@ -301,9 +301,23 @@ writes the same `summary.json` and `report.md` again.
 replaces it atomically after each one. To continue after an interruption, run the
 same command with `--resume` added. A resumed search takes the same path as an
 uninterrupted one and does not repeat finished work. Without `--resume`, an
-existing checkpoint is refused, never overwritten. A checkpoint from another
-source, manifest, seed, toolchain or policy version is also refused. `replay --checkpoint`
-only compares the checkpoint with the bundle.
+existing checkpoint is refused, never overwritten. `replay --checkpoint` only
+compares the checkpoint with the bundle.
+
+A checkpoint file is an identity record around an evaluation journal
+([`catalyst.evo.evaluation-journal.v1`](../schemas/evo-evaluation-journal-v1.schema.json)).
+The journal alone names only the baseline, the analysis and the results. The
+identity record is what makes `evolve` refuse a checkpoint from another run:
+
+| Changed since the checkpoint | Recorded identity that differs |
+|---|---|
+| Source or manifest | `baseline_fingerprint` |
+| Analysis result | `analysis_fingerprint` |
+| Seed | `random_seed` |
+| Toolchain declared in the manifest, or the Clang version | `toolchain_identity` |
+| Workload, hardware or operating system | `workload_identity` |
+| Transformation catalogue | `catalogue_identity`, `catalogue_version` |
+| Search, mutation, crossover, repair, orchestration or evaluation policy | the policy identities and versions |
 
 ## Paths, environment and failure contract
 
@@ -392,7 +406,8 @@ Known limits of this version:
 - Four transformations exist, so many projects have nothing to improve.
 - Peak memory is not measured.
 - Linux is the only platform that runs `analyze`, `evolve` and `replay`.
-- Independent security and release review is still open.
+- No independent security and release review has been done. It does not hold #93.
+  The owner decides on it with the 1.0 release, [#56](https://github.com/dlworrell/evo/issues/56).
 
 There is no third-party provider ABI or runtime plugin search. REA remains an
 external reference; this work changes no REA intake or admission decision.

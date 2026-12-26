@@ -123,7 +123,7 @@ is unsupported, not decrypted. Linking names to `GameAssembly` or
 `UnityFramework` code addresses remains a separate native-analysis question.
 See [IL2CPP metadata](https://github.com/morluto/rea/blob/main/docs/il2cpp-metadata.md).
 
-## Rust dependency metadata
+## UniFFI libraries
 
 Use `inspect_uniffi_library` for a PE or ELF library whose exports include
 `uniffi_<namespace>_fn_*`, `ffi_<namespace>_uniffi_contract_version` or
@@ -134,6 +134,8 @@ recovers names, not argument or return types. A method two object names
 could own is listed under the longer one and counted; do not treat that
 owner as confirmed. See
 [UniFFI libraries](https://github.com/morluto/rea/blob/main/docs/guides/native/uniffi-libraries.md).
+
+## Rust dependency metadata
 
 Use `inspect_rust_binary` for an explicit local ELF, PE, Mach-O (universal
 files need `architecture`), or WebAssembly core module when the question

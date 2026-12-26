@@ -120,6 +120,8 @@ jobs:
           else
             python3 tools/ci_security/sarif_gate.py "${files[@]}" --mode report --summary "$GITHUB_STEP_SUMMARY"
           fi
+      - name: List results without a recorded disposition (report-only)
+        run: python3 tools/ci_security/dispositions.py check sarif-results/*.sarif
 
   shellcheck:
     name: ShellCheck
