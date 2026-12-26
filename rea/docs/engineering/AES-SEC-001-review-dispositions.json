@@ -226,9 +226,7 @@
       "classification": "approved-invariant",
       "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
       "invariant": "prefix.size() >= 64 is checked first, and the copy reads bytes 60 to 63. The destination is a local of exactly sizeof bytes.",
-      "evidence": [
-        "native/windows/src/process_identity.hpp:122-145"
-      ],
+      "evidence": ["native/windows/src/process_identity.hpp:122-145"],
       "owner": "dlworrell",
       "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
       "reviewed_at": "2026-12-26",
@@ -244,9 +242,7 @@
       "classification": "approved-invariant",
       "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
       "invariant": "peOffset <= size and size - peOffset >= 24 are checked first, and the copy reads bytes 4 to 5 after peOffset. The destination is a local of exactly sizeof bytes.",
-      "evidence": [
-        "native/windows/src/process_identity.hpp:122-145"
-      ],
+      "evidence": ["native/windows/src/process_identity.hpp:122-145"],
       "owner": "dlworrell",
       "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
       "reviewed_at": "2026-12-26",
@@ -262,9 +258,7 @@
       "classification": "approved-invariant",
       "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
       "invariant": "peOffset <= size and size - peOffset >= 24 are checked first, and the copy reads bytes 20 to 21 after peOffset. The destination is a local of exactly sizeof bytes.",
-      "evidence": [
-        "native/windows/src/process_identity.hpp:122-145"
-      ],
+      "evidence": ["native/windows/src/process_identity.hpp:122-145"],
       "owner": "dlworrell",
       "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
       "reviewed_at": "2026-12-26",
@@ -280,9 +274,7 @@
       "classification": "approved-invariant",
       "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
       "invariant": "peOffset <= size and size - peOffset >= 24 are checked first, and the copy reads bytes 22 to 23 after peOffset. The destination is a local of exactly sizeof bytes.",
-      "evidence": [
-        "native/windows/src/process_identity.hpp:122-145"
-      ],
+      "evidence": ["native/windows/src/process_identity.hpp:122-145"],
       "owner": "dlworrell",
       "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
       "reviewed_at": "2026-12-26",
@@ -298,9 +290,7 @@
       "classification": "approved-invariant",
       "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
       "invariant": "optOffset <= size and size - optOffset >= 72 are checked first, and the copy reads bytes 0 to 1 after optOffset. The destination is a local of exactly sizeof bytes.",
-      "evidence": [
-        "native/windows/src/process_identity.hpp:122-145"
-      ],
+      "evidence": ["native/windows/src/process_identity.hpp:122-145"],
       "owner": "dlworrell",
       "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
       "reviewed_at": "2026-12-26",
@@ -316,9 +306,7 @@
       "classification": "approved-invariant",
       "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
       "invariant": "optOffset <= size and size - optOffset >= 72 are checked first, and the copy reads bytes 64 to 67 after optOffset. The destination is a local of exactly sizeof bytes.",
-      "evidence": [
-        "native/windows/src/process_identity.hpp:122-145"
-      ],
+      "evidence": ["native/windows/src/process_identity.hpp:122-145"],
       "owner": "dlworrell",
       "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
       "reviewed_at": "2026-12-26",
@@ -334,9 +322,7 @@
       "classification": "approved-invariant",
       "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
       "invariant": "optOffset <= size and size - optOffset >= 72 are checked first, and the copy reads bytes 68 to 69 after optOffset. The destination is a local of exactly sizeof bytes.",
-      "evidence": [
-        "native/windows/src/process_identity.hpp:122-145"
-      ],
+      "evidence": ["native/windows/src/process_identity.hpp:122-145"],
       "owner": "dlworrell",
       "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
       "reviewed_at": "2026-12-26",
@@ -352,9 +338,7 @@
       "classification": "approved-invariant",
       "rationale": "Upstream code, new in rea-agents-7.2.0 (EVO #277). Windows-only PE header parser that copies fixed-size fields out of a byte vector, so an unaligned read is avoided.",
       "invariant": "optOffset <= size and size - optOffset >= 72 are checked first, and the copy reads bytes 70 to 71 after optOffset. The destination is a local of exactly sizeof bytes.",
-      "evidence": [
-        "native/windows/src/process_identity.hpp:122-145"
-      ],
+      "evidence": ["native/windows/src/process_identity.hpp:122-145"],
       "owner": "dlworrell",
       "reviewer": "claude-code (agent review at the 7.2.0 re-ingest; owner confirmation pending)",
       "reviewed_at": "2026-12-26",
