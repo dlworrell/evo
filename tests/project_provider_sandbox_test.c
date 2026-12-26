@@ -97,8 +97,10 @@ int main(void)
     const char *output_arguments[] = {"/usr/bin/yes", "bounded"};
     const char *storage_arguments[] = {
         "/usr/bin/dd", "if=/dev/zero", "of=large.bin", "bs=4096", "count=1024"};
+    const char *burst_arguments[] = {"/usr/bin/head", "-c", "60000", "/dev/zero"};
     evo_project_sandbox_result_t result = {0};
     evo_project_sandbox_status_t status;
+    unsigned int repetition;
     evo_project_sandbox_limits_t command_limits;
     int written;
 
@@ -166,6 +168,24 @@ int main(void)
         "timeout classification");
     check(result.descendant_cleanup_enforced, "timeout cleanup");
     evo_project_sandbox_result_destroy(&result);
+
+    /* A command can exit while its last output is still in the pipe. Reading
+     * that output must not turn a completed command into a process error. */
+    for (repetition = 0U; repetition < 100U; repetition += 1U) {
+        status = run_command(
+            workspace,
+            sizeof(burst_arguments) / sizeof(burst_arguments[0]),
+            burst_arguments,
+            limits(),
+            &result);
+        if (status != EVO_PROJECT_SANDBOX_SUCCESS || !result.completed ||
+            result.exit_code != 0 || result.stdout_bytes != 60000U) {
+            check(false, "output drained after exit");
+            report("burst output", status, &result);
+            repetition = 100U;
+        }
+        evo_project_sandbox_result_destroy(&result);
+    }
 
     command_limits = limits();
     command_limits.output_bytes = 1024U;

@@ -672,7 +672,10 @@ static evo_project_sandbox_status_t evo_sandbox_run_linux(
 
     while (!child_reaped || stdout_open || stderr_open) {
         struct pollfd descriptors[2];
-        const pid_t waited = waitpid(process, &child_status, WNOHANG);
+        /* Reap once: output can still be draining after the child is reaped,
+         * and a second wait would report a completed command as failed. */
+        const pid_t waited =
+            child_reaped ? 0 : waitpid(process, &child_status, WNOHANG);
 
         if (waited == process) {
             child_reaped = true;
