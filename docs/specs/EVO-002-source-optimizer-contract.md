@@ -144,8 +144,8 @@ all derived facts from live authority before exact-byte comparison. ADR-0037
 and EVO-HRA-009 retain this issue-specific assessment.
 
 The implemented 0.37.0 transformation catalogue also introduces no
-accelerator. Four stable static capability records and direct dispatch are
-exact authority. Each application retains one complete half-open source range
+accelerator. Three stable static capability records and direct dispatch are
+exact authority; catalogue version 2 adds a fourth record on the same terms. Each application retains one complete half-open source range
 and exact replacement or an explicit no-change result. Complete registry and
 application JSON plus derived Markdown expose every transformation, provider,
 AST fact, semantic assumption, validation obligation, and rejection policy.

@@ -6,7 +6,8 @@ Catalyst-File-ID: urn:uuid:130bd462-95ab-4b1d-ae0b-bfe5a3ddfa67
 
 # ADR-0050: Installed evolution, replay and the evidence bundle
 
-Status: Proposed (issues #93, #68 and #69)
+Status: Accepted (issues #93, #68 and #69)
+Acceptance: accepted by Donovan Worrell, as owner decision, by merging this status change.
 
 Date: 2026-12-26
 
@@ -98,8 +99,10 @@ checksums fails here, because replay derives the content instead of reading it.
 ### Checkpoints
 
 `--checkpoint` names a file that `evolve` rewrites atomically after each
-evaluation. It holds the journal inside the product checkpoint format, bound to
-the baseline, analysis, policies and providers. `--resume` is needed to use an
+evaluation. It holds the journal inside the product checkpoint format, whose
+identity record binds it to the baseline, analysis, seed, toolchain, workload,
+host and policies. The [guide](../guides/standalone-cli.md#checkpoints) lists each
+identity and the change it detects. `--resume` is needed to use an
 existing file. The seeded search then runs again from the start and takes finished
 outcomes from the journal, so it follows the same path. `replay --checkpoint`
 only compares that journal with the bundle's.

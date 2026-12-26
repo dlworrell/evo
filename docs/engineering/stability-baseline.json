@@ -1,0 +1,1631 @@
+{
+  "schema": "catalyst.evo.stability-baseline.v1",
+  "core": {
+    "version": "0.37.0",
+    "macros": {
+      "EVO_FITNESS_COMPARISON_POLICY_VERSION": "UINT32_C(1)",
+      "EVO_DIVERSITY_POLICY_VERSION": "UINT32_C(1)",
+      "EVO_BYTE_DIVERSITY_METRIC_VERSION": "UINT32_C(1)",
+      "EVO_STOPPING_POLICY_VERSION": "UINT32_C(1)",
+      "EVO_ELITE_POLICY_VERSION": "UINT32_C(1)",
+      "EVO_SELECTION_POLICY_VERSION": "UINT32_C(1)",
+      "EVO_BYTE_OPERATOR_POLICY_VERSION": "UINT32_C(1)",
+      "EVO_MUTATION_ADAPTATION_POLICY_VERSION": "UINT32_C(1)",
+      "EVO_SECURE_ERASURE_POLICY_VERSION": "UINT32_C(1)",
+      "EVO_POPULATION_RECYCLING_POLICY_VERSION": "UINT32_C(1)",
+      "EVO_POPULATION_STORAGE_REGISTRY_VERSION": "UINT32_C(1)",
+      "EVO_POPULATION_STORAGE_OWNER_SLOTS": "2",
+      "EVO_PARALLEL_EVALUATION_POLICY_VERSION": "UINT32_C(1)",
+      "EVO_EVALUATION_SCHEDULE_VERSION": "UINT32_C(1)",
+      "EVO_GENERATION_STATISTICS_VERSION": "UINT32_C(4)",
+      "EVO_GENERATION_RESULT_VIEW_VERSION": "UINT32_C(1)",
+      "EVO_CHECKPOINT_FORMAT_VERSION": "UINT32_C(3)",
+      "EVO_CHECKPOINT_VIEW_VERSION": "UINT32_C(3)",
+      "EVO_CHECKPOINT_CONFIGURATION_VIEW_VERSION": "UINT32_C(3)",
+      "EVO_CHECKPOINT_CANDIDATE_VIEW_VERSION": "UINT32_C(1)",
+      "EVO_CHECKPOINT_INTEGRITY_CRC32": "UINT32_C(1)"
+    },
+    "enums": {
+      "evo_status": {
+        "EVO_SUCCESS": 0,
+        "EVO_ERROR_INVALID_ARGUMENT": -1,
+        "EVO_ERROR_OUT_OF_MEMORY": -2,
+        "EVO_ERROR_RESULT_ACTIVE": -3,
+        "EVO_ERROR_RESOURCE_LIMIT": -4,
+        "EVO_ERROR_STATE": -5,
+        "EVO_ERROR_EVALUATION": -6,
+        "EVO_ERROR_NO_VALID_CANDIDATE": -7,
+        "EVO_ERROR_CHECKPOINT_INVALID": -8,
+        "EVO_ERROR_CHECKPOINT_INTEGRITY": -9,
+        "EVO_ERROR_CHECKPOINT_VERSION": -10,
+        "EVO_ERROR_CHECKPOINT_MISMATCH": -11
+      },
+      "evo_termination_reason": {
+        "EVO_TERMINATION_NONE": 0,
+        "EVO_TERMINATION_GENERATION_LIMIT": 1,
+        "EVO_TERMINATION_ALL_INVALID": 2,
+        "EVO_TERMINATION_APPLICATION_REQUESTED": 3,
+        "EVO_TERMINATION_CONVERGED": 4,
+        "EVO_TERMINATION_STAGNATED": 5
+      },
+      "evo_selection_policy": {
+        "EVO_SELECTION_TOURNAMENT": 0,
+        "EVO_SELECTION_RANK": 1
+      },
+      "evo_crossover_operator": {
+        "EVO_CROSSOVER_CONSUMER": 0,
+        "EVO_CROSSOVER_BYTE_ONE_POINT": 1,
+        "EVO_CROSSOVER_BYTE_TWO_POINT": 2,
+        "EVO_CROSSOVER_BYTE_UNIFORM": 3
+      },
+      "evo_mutation_operator": {
+        "EVO_MUTATION_CONSUMER": 0,
+        "EVO_MUTATION_BYTE_XOR": 1
+      },
+      "evo_mutation_adaptation_reason": {
+        "EVO_MUTATION_ADAPTATION_NOT_APPLICABLE": 0,
+        "EVO_MUTATION_ADAPTATION_DISABLED": 1,
+        "EVO_MUTATION_ADAPTATION_INITIAL": 2,
+        "EVO_MUTATION_ADAPTATION_LOW_DIVERSITY": 3,
+        "EVO_MUTATION_ADAPTATION_STAGNATION": 4,
+        "EVO_MUTATION_ADAPTATION_STAGNATION_LOW_DIVERSITY": 5,
+        "EVO_MUTATION_ADAPTATION_IMPROVEMENT_RESET": 6,
+        "EVO_MUTATION_ADAPTATION_IMPROVEMENT_HOLD": 7
+      },
+      "evo_secure_erasure_backend": {
+        "EVO_SECURE_ERASURE_BACKEND_NONE": 0,
+        "EVO_SECURE_ERASURE_BACKEND_EXPLICIT_BZERO": 1,
+        "EVO_SECURE_ERASURE_BACKEND_VOLATILE_BYTES": 2
+      },
+      "evo_population_storage_lifecycle": {
+        "EVO_POPULATION_STORAGE_EMPTY": 0,
+        "EVO_POPULATION_STORAGE_ACTIVE": 1,
+        "EVO_POPULATION_STORAGE_REUSABLE": 2
+      },
+      "evo_population_storage_reset_disposition": {
+        "EVO_POPULATION_STORAGE_RESET_NONE": 0,
+        "EVO_POPULATION_STORAGE_RESET_ZERO_BYTES": 1,
+        "EVO_POPULATION_STORAGE_RESET_SECURE_ERASE": 2
+      },
+      "evo_evaluation_callback_thread_safety": {
+        "EVO_EVALUATION_CALLBACK_SERIAL": 0,
+        "EVO_EVALUATION_CALLBACK_THREAD_SAFE": 1
+      },
+      "evo_evaluation_assignment_disposition": {
+        "EVO_EVALUATION_NOT_VALIDATED": 0,
+        "EVO_EVALUATION_EXCLUDED": 1,
+        "EVO_EVALUATION_PENDING": 2,
+        "EVO_EVALUATION_COMPLETED": 3,
+        "EVO_EVALUATION_FAILED": 4,
+        "EVO_EVALUATION_CANCELED": 5
+      },
+      "evo_evaluation_schedule_outcome": {
+        "EVO_EVALUATION_SCHEDULE_NOT_RUN": 0,
+        "EVO_EVALUATION_SCHEDULE_COMMITTED": 1,
+        "EVO_EVALUATION_SCHEDULE_FITNESS_REJECTED": 2,
+        "EVO_EVALUATION_SCHEDULE_WORKER_START_FAILED": 3,
+        "EVO_EVALUATION_SCHEDULE_WORKER_JOIN_FAILED": 4
+      }
+    },
+    "structs": {
+      "evo_population_storage_entry": {
+        "fields": [
+          {
+            "name": "owner_identity",
+            "type": "uint64_t",
+            "offset": 0
+          },
+          {
+            "name": "lifecycle",
+            "type": "evo_population_storage_lifecycle_t",
+            "offset": 8
+          },
+          {
+            "name": "population_generation",
+            "type": "uint64_t",
+            "offset": 16
+          },
+          {
+            "name": "source_generation",
+            "type": "uint64_t",
+            "offset": 24
+          },
+          {
+            "name": "genome_capacity_bytes",
+            "type": "size_t",
+            "offset": 32
+          },
+          {
+            "name": "evaluation_capacity_bytes",
+            "type": "size_t",
+            "offset": 40
+          },
+          {
+            "name": "handoff_count",
+            "type": "size_t",
+            "offset": 48
+          },
+          {
+            "name": "reset_count",
+            "type": "size_t",
+            "offset": 56
+          },
+          {
+            "name": "genome_erasure_count",
+            "type": "size_t",
+            "offset": 64
+          },
+          {
+            "name": "evaluation_erasure_count",
+            "type": "size_t",
+            "offset": 72
+          },
+          {
+            "name": "last_reset_disposition",
+            "type": "evo_population_storage_reset_disposition_t",
+            "offset": 80
+          },
+          {
+            "name": "genome_owner_present",
+            "type": "_Bool",
+            "offset": 84
+          },
+          {
+            "name": "evaluation_owner_present",
+            "type": "_Bool",
+            "offset": 85
+          }
+        ],
+        "size": 88,
+        "alignment": 8
+      },
+      "evo_population_storage_registry": {
+        "fields": [
+          {
+            "name": "version",
+            "type": "uint32_t",
+            "offset": 0
+          },
+          {
+            "name": "policy_version",
+            "type": "uint32_t",
+            "offset": 4
+          },
+          {
+            "name": "recycling_enabled",
+            "type": "_Bool",
+            "offset": 8
+          },
+          {
+            "name": "entry_count",
+            "type": "size_t",
+            "offset": 16
+          },
+          {
+            "name": "active_owner_identity",
+            "type": "uint64_t",
+            "offset": 24
+          },
+          {
+            "name": "reusable_owner_identity",
+            "type": "uint64_t",
+            "offset": 32
+          },
+          {
+            "name": "secure_erasure_policy_version",
+            "type": "uint32_t",
+            "offset": 40
+          },
+          {
+            "name": "secure_erasure_backend",
+            "type": "evo_secure_erasure_backend_t",
+            "offset": 44
+          },
+          {
+            "name": "secure_erasure_enabled",
+            "type": "_Bool",
+            "offset": 48
+          },
+          {
+            "name": "entries",
+            "type": "evo_population_storage_entry_t[2]",
+            "offset": 56
+          }
+        ],
+        "size": 232,
+        "alignment": 8
+      },
+      "evo_evaluation_assignment": {
+        "fields": [
+          {
+            "name": "population_index",
+            "type": "size_t",
+            "offset": 0
+          },
+          {
+            "name": "worker_identity",
+            "type": "size_t",
+            "offset": 8
+          },
+          {
+            "name": "dispatch_wave",
+            "type": "size_t",
+            "offset": 16
+          },
+          {
+            "name": "commit_order",
+            "type": "size_t",
+            "offset": 24
+          },
+          {
+            "name": "disposition",
+            "type": "evo_evaluation_assignment_disposition_t",
+            "offset": 32
+          },
+          {
+            "name": "committed",
+            "type": "_Bool",
+            "offset": 36
+          }
+        ],
+        "size": 40,
+        "alignment": 8
+      },
+      "evo_evaluation_schedule": {
+        "fields": [
+          {
+            "name": "version",
+            "type": "uint32_t",
+            "offset": 0
+          },
+          {
+            "name": "policy_version",
+            "type": "uint32_t",
+            "offset": 4
+          },
+          {
+            "name": "population_generation",
+            "type": "uint64_t",
+            "offset": 8
+          },
+          {
+            "name": "population_size",
+            "type": "size_t",
+            "offset": 16
+          },
+          {
+            "name": "worker_count",
+            "type": "size_t",
+            "offset": 24
+          },
+          {
+            "name": "scratch_bytes",
+            "type": "size_t",
+            "offset": 32
+          },
+          {
+            "name": "validated_count",
+            "type": "size_t",
+            "offset": 40
+          },
+          {
+            "name": "hard_invalid_count",
+            "type": "size_t",
+            "offset": 48
+          },
+          {
+            "name": "scheduled_count",
+            "type": "size_t",
+            "offset": 56
+          },
+          {
+            "name": "completed_count",
+            "type": "size_t",
+            "offset": 64
+          },
+          {
+            "name": "failed_count",
+            "type": "size_t",
+            "offset": 72
+          },
+          {
+            "name": "canceled_count",
+            "type": "size_t",
+            "offset": 80
+          },
+          {
+            "name": "committed_count",
+            "type": "size_t",
+            "offset": 88
+          },
+          {
+            "name": "first_failure_index",
+            "type": "size_t",
+            "offset": 96
+          },
+          {
+            "name": "failed_worker_identity",
+            "type": "size_t",
+            "offset": 104
+          },
+          {
+            "name": "outcome",
+            "type": "evo_evaluation_schedule_outcome_t",
+            "offset": 112
+          },
+          {
+            "name": "assignments",
+            "type": "const evo_evaluation_assignment_t *",
+            "offset": 120
+          },
+          {
+            "name": "assignment_count",
+            "type": "size_t",
+            "offset": 128
+          },
+          {
+            "name": "has_failure_index",
+            "type": "_Bool",
+            "offset": 136
+          },
+          {
+            "name": "complete",
+            "type": "_Bool",
+            "offset": 137
+          }
+        ],
+        "size": 144,
+        "alignment": 8
+      },
+      "evo_fitness": {
+        "fields": [
+          {
+            "name": "correctness",
+            "type": "double",
+            "offset": 0
+          },
+          {
+            "name": "performance",
+            "type": "double",
+            "offset": 8
+          },
+          {
+            "name": "memory_use",
+            "type": "double",
+            "offset": 16
+          },
+          {
+            "name": "reliability",
+            "type": "double",
+            "offset": 24
+          },
+          {
+            "name": "maintainability",
+            "type": "double",
+            "offset": 32
+          },
+          {
+            "name": "constraint_penalty",
+            "type": "double",
+            "offset": 40
+          },
+          {
+            "name": "total",
+            "type": "double",
+            "offset": 48
+          }
+        ],
+        "size": 56,
+        "alignment": 8
+      },
+      "evo_generation_statistics": {
+        "fields": [
+          {
+            "name": "version",
+            "type": "uint32_t",
+            "offset": 0
+          },
+          {
+            "name": "generation_index",
+            "type": "uint64_t",
+            "offset": 8
+          },
+          {
+            "name": "population_size",
+            "type": "size_t",
+            "offset": 16
+          },
+          {
+            "name": "valid_count",
+            "type": "size_t",
+            "offset": 24
+          },
+          {
+            "name": "invalid_count",
+            "type": "size_t",
+            "offset": 32
+          },
+          {
+            "name": "best_index",
+            "type": "size_t",
+            "offset": 40
+          },
+          {
+            "name": "best_fitness",
+            "type": "evo_fitness_t",
+            "offset": 48
+          },
+          {
+            "name": "fitness_sums",
+            "type": "evo_fitness_t",
+            "offset": 104
+          },
+          {
+            "name": "has_best",
+            "type": "_Bool",
+            "offset": 160
+          },
+          {
+            "name": "fitness_comparison_policy_version",
+            "type": "uint32_t",
+            "offset": 164
+          },
+          {
+            "name": "diversity_policy_version",
+            "type": "uint32_t",
+            "offset": 168
+          },
+          {
+            "name": "diversity_metric_version",
+            "type": "uint32_t",
+            "offset": 172
+          },
+          {
+            "name": "diversity_pair_count",
+            "type": "size_t",
+            "offset": 176
+          },
+          {
+            "name": "diversity_work_units",
+            "type": "size_t",
+            "offset": 184
+          },
+          {
+            "name": "diversity",
+            "type": "double",
+            "offset": 192
+          },
+          {
+            "name": "diversity_uses_domain_distance",
+            "type": "_Bool",
+            "offset": 200
+          },
+          {
+            "name": "adaptive_mutation_policy_version",
+            "type": "uint32_t",
+            "offset": 204
+          },
+          {
+            "name": "mutation_rate_prior",
+            "type": "double",
+            "offset": 208
+          },
+          {
+            "name": "mutation_rate_effective",
+            "type": "double",
+            "offset": 216
+          },
+          {
+            "name": "adaptive_mutation_min_rate",
+            "type": "double",
+            "offset": 224
+          },
+          {
+            "name": "adaptive_mutation_max_rate",
+            "type": "double",
+            "offset": 232
+          },
+          {
+            "name": "adaptive_mutation_step",
+            "type": "double",
+            "offset": 240
+          },
+          {
+            "name": "adaptive_mutation_diversity_threshold",
+            "type": "double",
+            "offset": 248
+          },
+          {
+            "name": "adaptive_mutation_stagnant_generations",
+            "type": "size_t",
+            "offset": 256
+          },
+          {
+            "name": "mutation_adaptation_reason",
+            "type": "evo_mutation_adaptation_reason_t",
+            "offset": 264
+          },
+          {
+            "name": "adaptive_mutation_enabled",
+            "type": "_Bool",
+            "offset": 268
+          },
+          {
+            "name": "adaptive_mutation_low_diversity",
+            "type": "_Bool",
+            "offset": 269
+          },
+          {
+            "name": "adaptive_mutation_global_best_improved",
+            "type": "_Bool",
+            "offset": 270
+          },
+          {
+            "name": "adaptive_mutation_clamped_to_min",
+            "type": "_Bool",
+            "offset": 271
+          },
+          {
+            "name": "adaptive_mutation_clamped_to_max",
+            "type": "_Bool",
+            "offset": 272
+          },
+          {
+            "name": "adaptive_mutation_reset_on_improvement",
+            "type": "_Bool",
+            "offset": 273
+          }
+        ],
+        "size": 280,
+        "alignment": 8
+      },
+      "evo_generation_result_view": {
+        "fields": [
+          {
+            "name": "version",
+            "type": "uint32_t",
+            "offset": 0
+          },
+          {
+            "name": "best_genome",
+            "type": "const void *",
+            "offset": 8
+          },
+          {
+            "name": "best_genome_size",
+            "type": "size_t",
+            "offset": 16
+          },
+          {
+            "name": "best_fitness",
+            "type": "evo_fitness_t",
+            "offset": 24
+          },
+          {
+            "name": "generations_completed",
+            "type": "size_t",
+            "offset": 80
+          },
+          {
+            "name": "random_seed",
+            "type": "uint64_t",
+            "offset": 88
+          },
+          {
+            "name": "termination_reason",
+            "type": "evo_termination_reason_t",
+            "offset": 96
+          }
+        ],
+        "size": 104,
+        "alignment": 8
+      },
+      "evo_checkpoint_configuration_view": {
+        "fields": [
+          {
+            "name": "version",
+            "type": "uint32_t",
+            "offset": 0
+          },
+          {
+            "name": "genome_size",
+            "type": "size_t",
+            "offset": 8
+          },
+          {
+            "name": "population_size",
+            "type": "size_t",
+            "offset": 16
+          },
+          {
+            "name": "generation_limit",
+            "type": "size_t",
+            "offset": 24
+          },
+          {
+            "name": "tournament_size",
+            "type": "size_t",
+            "offset": 32
+          },
+          {
+            "name": "crossover_rate",
+            "type": "double",
+            "offset": 40
+          },
+          {
+            "name": "mutation_rate",
+            "type": "double",
+            "offset": 48
+          },
+          {
+            "name": "random_seed",
+            "type": "uint64_t",
+            "offset": 56
+          },
+          {
+            "name": "max_genome_bytes",
+            "type": "size_t",
+            "offset": 64
+          },
+          {
+            "name": "max_population_bytes",
+            "type": "size_t",
+            "offset": 72
+          },
+          {
+            "name": "max_evaluation_bytes",
+            "type": "size_t",
+            "offset": 80
+          },
+          {
+            "name": "max_child_population_bytes",
+            "type": "size_t",
+            "offset": 88
+          },
+          {
+            "name": "max_diversity_work",
+            "type": "size_t",
+            "offset": 96
+          },
+          {
+            "name": "fitness_target_enabled",
+            "type": "_Bool",
+            "offset": 104
+          },
+          {
+            "name": "fitness_target",
+            "type": "double",
+            "offset": 112
+          },
+          {
+            "name": "stagnation_enabled",
+            "type": "_Bool",
+            "offset": 120
+          },
+          {
+            "name": "improvement_tolerance",
+            "type": "double",
+            "offset": 128
+          },
+          {
+            "name": "stagnation_patience",
+            "type": "size_t",
+            "offset": 136
+          },
+          {
+            "name": "diversity_floor_enabled",
+            "type": "_Bool",
+            "offset": 144
+          },
+          {
+            "name": "diversity_floor",
+            "type": "double",
+            "offset": 152
+          },
+          {
+            "name": "elite_count_enabled",
+            "type": "_Bool",
+            "offset": 160
+          },
+          {
+            "name": "elite_count",
+            "type": "size_t",
+            "offset": 168
+          },
+          {
+            "name": "selection_policy",
+            "type": "evo_selection_policy_t",
+            "offset": 176
+          },
+          {
+            "name": "rank_base_weight",
+            "type": "size_t",
+            "offset": 184
+          },
+          {
+            "name": "rank_step_weight",
+            "type": "size_t",
+            "offset": 192
+          },
+          {
+            "name": "crossover_operator",
+            "type": "evo_crossover_operator_t",
+            "offset": 200
+          },
+          {
+            "name": "mutation_operator",
+            "type": "evo_mutation_operator_t",
+            "offset": 204
+          },
+          {
+            "name": "adaptive_mutation_enabled",
+            "type": "_Bool",
+            "offset": 208
+          },
+          {
+            "name": "adaptive_mutation_min_rate",
+            "type": "double",
+            "offset": 216
+          },
+          {
+            "name": "adaptive_mutation_max_rate",
+            "type": "double",
+            "offset": 224
+          },
+          {
+            "name": "adaptive_mutation_step",
+            "type": "double",
+            "offset": 232
+          },
+          {
+            "name": "adaptive_mutation_diversity_threshold",
+            "type": "double",
+            "offset": 240
+          },
+          {
+            "name": "adaptive_mutation_reset_on_improvement",
+            "type": "_Bool",
+            "offset": 248
+          },
+          {
+            "name": "secure_erasure_enabled",
+            "type": "_Bool",
+            "offset": 249
+          },
+          {
+            "name": "genome_distance_version",
+            "type": "uint32_t",
+            "offset": 252
+          },
+          {
+            "name": "checkpoint_problem_identity",
+            "type": "uint64_t",
+            "offset": 256
+          },
+          {
+            "name": "checkpoint_context_identity",
+            "type": "uint64_t",
+            "offset": 264
+          },
+          {
+            "name": "initialize_callback_present",
+            "type": "_Bool",
+            "offset": 272
+          },
+          {
+            "name": "mutate_callback_present",
+            "type": "_Bool",
+            "offset": 273
+          },
+          {
+            "name": "crossover_callback_present",
+            "type": "_Bool",
+            "offset": 274
+          },
+          {
+            "name": "evaluate_callback_present",
+            "type": "_Bool",
+            "offset": 275
+          },
+          {
+            "name": "validity_callback_present",
+            "type": "_Bool",
+            "offset": 276
+          },
+          {
+            "name": "distance_callback_present",
+            "type": "_Bool",
+            "offset": 277
+          },
+          {
+            "name": "generation_observer_present",
+            "type": "_Bool",
+            "offset": 278
+          },
+          {
+            "name": "generation_stop_present",
+            "type": "_Bool",
+            "offset": 279
+          },
+          {
+            "name": "population_recycling_enabled",
+            "type": "_Bool",
+            "offset": 280
+          },
+          {
+            "name": "population_storage_observer_present",
+            "type": "_Bool",
+            "offset": 281
+          },
+          {
+            "name": "evaluation_callback_thread_safety",
+            "type": "evo_evaluation_callback_thread_safety_t",
+            "offset": 284
+          },
+          {
+            "name": "evaluation_worker_count",
+            "type": "size_t",
+            "offset": 288
+          },
+          {
+            "name": "max_evaluation_worker_scratch_bytes",
+            "type": "size_t",
+            "offset": 296
+          },
+          {
+            "name": "evaluation_schedule_observer_present",
+            "type": "_Bool",
+            "offset": 304
+          }
+        ],
+        "size": 312,
+        "alignment": 8
+      },
+      "evo_checkpoint_candidate_view": {
+        "fields": [
+          {
+            "name": "version",
+            "type": "uint32_t",
+            "offset": 0
+          },
+          {
+            "name": "population_index",
+            "type": "size_t",
+            "offset": 8
+          },
+          {
+            "name": "genome",
+            "type": "const void *",
+            "offset": 16
+          },
+          {
+            "name": "genome_size",
+            "type": "size_t",
+            "offset": 24
+          },
+          {
+            "name": "fitness",
+            "type": "evo_fitness_t",
+            "offset": 32
+          },
+          {
+            "name": "valid",
+            "type": "_Bool",
+            "offset": 88
+          },
+          {
+            "name": "evaluated",
+            "type": "_Bool",
+            "offset": 89
+          }
+        ],
+        "size": 96,
+        "alignment": 8
+      },
+      "evo_checkpoint_view": {
+        "fields": [
+          {
+            "name": "version",
+            "type": "uint32_t",
+            "offset": 0
+          },
+          {
+            "name": "format_version",
+            "type": "uint32_t",
+            "offset": 4
+          },
+          {
+            "name": "integrity_algorithm",
+            "type": "uint32_t",
+            "offset": 8
+          },
+          {
+            "name": "integrity_value",
+            "type": "uint32_t",
+            "offset": 12
+          },
+          {
+            "name": "configuration_fingerprint",
+            "type": "uint64_t",
+            "offset": 16
+          },
+          {
+            "name": "serialized_checkpoint",
+            "type": "const void *",
+            "offset": 24
+          },
+          {
+            "name": "serialized_checkpoint_size",
+            "type": "size_t",
+            "offset": 32
+          },
+          {
+            "name": "configuration",
+            "type": "evo_checkpoint_configuration_view_t",
+            "offset": 40
+          },
+          {
+            "name": "current_generation",
+            "type": "uint64_t",
+            "offset": 352
+          },
+          {
+            "name": "termination_reason",
+            "type": "evo_termination_reason_t",
+            "offset": 360
+          },
+          {
+            "name": "population_size",
+            "type": "size_t",
+            "offset": 368
+          },
+          {
+            "name": "valid_count",
+            "type": "size_t",
+            "offset": 376
+          },
+          {
+            "name": "current_best_index",
+            "type": "size_t",
+            "offset": 384
+          },
+          {
+            "name": "current_has_best",
+            "type": "_Bool",
+            "offset": 392
+          },
+          {
+            "name": "global_best_generation",
+            "type": "uint64_t",
+            "offset": 400
+          },
+          {
+            "name": "global_best_population_index",
+            "type": "size_t",
+            "offset": 408
+          },
+          {
+            "name": "global_best_fitness",
+            "type": "evo_fitness_t",
+            "offset": 416
+          },
+          {
+            "name": "global_best_genome",
+            "type": "const void *",
+            "offset": 472
+          },
+          {
+            "name": "global_best_genome_size",
+            "type": "size_t",
+            "offset": 480
+          },
+          {
+            "name": "generation_statistics",
+            "type": "evo_generation_statistics_t",
+            "offset": 488
+          },
+          {
+            "name": "rng_algorithm_version",
+            "type": "uint32_t",
+            "offset": 768
+          },
+          {
+            "name": "operator_seed_schedule_version",
+            "type": "uint32_t",
+            "offset": 772
+          },
+          {
+            "name": "bounded_run_policy_version",
+            "type": "uint32_t",
+            "offset": 776
+          },
+          {
+            "name": "selection_policy_version",
+            "type": "uint32_t",
+            "offset": 780
+          },
+          {
+            "name": "byte_operator_policy_version",
+            "type": "uint32_t",
+            "offset": 784
+          },
+          {
+            "name": "parallel_evaluation_policy_version",
+            "type": "uint32_t",
+            "offset": 788
+          },
+          {
+            "name": "evaluation_worker_count",
+            "type": "size_t",
+            "offset": 792
+          },
+          {
+            "name": "fitness_comparison_policy_version",
+            "type": "uint32_t",
+            "offset": 800
+          },
+          {
+            "name": "diversity_policy_version",
+            "type": "uint32_t",
+            "offset": 804
+          },
+          {
+            "name": "diversity_metric_version",
+            "type": "uint32_t",
+            "offset": 808
+          },
+          {
+            "name": "adaptive_mutation_policy_version",
+            "type": "uint32_t",
+            "offset": 812
+          },
+          {
+            "name": "effective_mutation_rate",
+            "type": "double",
+            "offset": 816
+          },
+          {
+            "name": "adaptive_mutation_stagnant_generations",
+            "type": "size_t",
+            "offset": 824
+          },
+          {
+            "name": "significant_best_total",
+            "type": "double",
+            "offset": 832
+          },
+          {
+            "name": "stopping_stagnant_generations",
+            "type": "size_t",
+            "offset": 840
+          },
+          {
+            "name": "secure_erasure_policy_version",
+            "type": "uint32_t",
+            "offset": 848
+          },
+          {
+            "name": "secure_erasure_backend",
+            "type": "evo_secure_erasure_backend_t",
+            "offset": 852
+          },
+          {
+            "name": "secure_erasure_enabled",
+            "type": "_Bool",
+            "offset": 856
+          },
+          {
+            "name": "population_genome_bytes",
+            "type": "size_t",
+            "offset": 864
+          },
+          {
+            "name": "population_genomes",
+            "type": "const void *",
+            "offset": 872
+          },
+          {
+            "name": "population_genome_stride",
+            "type": "size_t",
+            "offset": 880
+          },
+          {
+            "name": "population_evaluation_records",
+            "type": "size_t",
+            "offset": 888
+          },
+          {
+            "name": "population_evaluation_bytes",
+            "type": "size_t",
+            "offset": 896
+          },
+          {
+            "name": "serialized_evaluations",
+            "type": "const void *",
+            "offset": 904
+          },
+          {
+            "name": "serialized_evaluation_record_size",
+            "type": "size_t",
+            "offset": 912
+          },
+          {
+            "name": "population_storage_registry",
+            "type": "evo_population_storage_registry_t",
+            "offset": 920
+          }
+        ],
+        "size": 1152,
+        "alignment": 8
+      },
+      "evo_problem": {
+        "fields": [
+          {
+            "name": "genome_size",
+            "type": "size_t",
+            "offset": 0
+          },
+          {
+            "name": "initialize",
+            "type": "void (*)(void *, void *)",
+            "offset": 8
+          },
+          {
+            "name": "mutate",
+            "type": "void (*)(void *, double, void *)",
+            "offset": 16
+          },
+          {
+            "name": "crossover",
+            "type": "void (*)(const void *, const void *, void *, void *, void *)",
+            "offset": 24
+          },
+          {
+            "name": "evaluate",
+            "type": "evo_fitness_t (*)(const void *, void *)",
+            "offset": 32
+          },
+          {
+            "name": "is_valid",
+            "type": "_Bool (*)(const void *, void *)",
+            "offset": 40
+          },
+          {
+            "name": "genome_distance",
+            "type": "evo_genome_distance_fn",
+            "offset": 48
+          },
+          {
+            "name": "genome_distance_version",
+            "type": "uint32_t",
+            "offset": 56
+          },
+          {
+            "name": "checkpoint_problem_identity",
+            "type": "uint64_t",
+            "offset": 64
+          },
+          {
+            "name": "evaluation_callback_thread_safety",
+            "type": "evo_evaluation_callback_thread_safety_t",
+            "offset": 72
+          }
+        ],
+        "size": 80,
+        "alignment": 8
+      },
+      "evo_config": {
+        "fields": [
+          {
+            "name": "population_size",
+            "type": "size_t",
+            "offset": 0
+          },
+          {
+            "name": "generation_limit",
+            "type": "size_t",
+            "offset": 8
+          },
+          {
+            "name": "tournament_size",
+            "type": "size_t",
+            "offset": 16
+          },
+          {
+            "name": "crossover_rate",
+            "type": "double",
+            "offset": 24
+          },
+          {
+            "name": "mutation_rate",
+            "type": "double",
+            "offset": 32
+          },
+          {
+            "name": "random_seed",
+            "type": "uint64_t",
+            "offset": 40
+          },
+          {
+            "name": "max_genome_bytes",
+            "type": "size_t",
+            "offset": 48
+          },
+          {
+            "name": "max_population_bytes",
+            "type": "size_t",
+            "offset": 56
+          },
+          {
+            "name": "max_evaluation_bytes",
+            "type": "size_t",
+            "offset": 64
+          },
+          {
+            "name": "max_child_population_bytes",
+            "type": "size_t",
+            "offset": 72
+          },
+          {
+            "name": "generation_observer",
+            "type": "evo_generation_observer_fn",
+            "offset": 80
+          },
+          {
+            "name": "generation_observer_context",
+            "type": "void *",
+            "offset": 88
+          },
+          {
+            "name": "generation_stop",
+            "type": "evo_generation_stop_fn",
+            "offset": 96
+          },
+          {
+            "name": "generation_stop_context",
+            "type": "void *",
+            "offset": 104
+          },
+          {
+            "name": "max_diversity_work",
+            "type": "size_t",
+            "offset": 112
+          },
+          {
+            "name": "fitness_target_enabled",
+            "type": "_Bool",
+            "offset": 120
+          },
+          {
+            "name": "fitness_target",
+            "type": "double",
+            "offset": 128
+          },
+          {
+            "name": "stagnation_enabled",
+            "type": "_Bool",
+            "offset": 136
+          },
+          {
+            "name": "improvement_tolerance",
+            "type": "double",
+            "offset": 144
+          },
+          {
+            "name": "stagnation_patience",
+            "type": "size_t",
+            "offset": 152
+          },
+          {
+            "name": "diversity_floor_enabled",
+            "type": "_Bool",
+            "offset": 160
+          },
+          {
+            "name": "diversity_floor",
+            "type": "double",
+            "offset": 168
+          },
+          {
+            "name": "elite_count_enabled",
+            "type": "_Bool",
+            "offset": 176
+          },
+          {
+            "name": "elite_count",
+            "type": "size_t",
+            "offset": 184
+          },
+          {
+            "name": "selection_policy",
+            "type": "evo_selection_policy_t",
+            "offset": 192
+          },
+          {
+            "name": "rank_base_weight",
+            "type": "size_t",
+            "offset": 200
+          },
+          {
+            "name": "rank_step_weight",
+            "type": "size_t",
+            "offset": 208
+          },
+          {
+            "name": "crossover_operator",
+            "type": "evo_crossover_operator_t",
+            "offset": 216
+          },
+          {
+            "name": "mutation_operator",
+            "type": "evo_mutation_operator_t",
+            "offset": 220
+          },
+          {
+            "name": "adaptive_mutation_enabled",
+            "type": "_Bool",
+            "offset": 224
+          },
+          {
+            "name": "adaptive_mutation_min_rate",
+            "type": "double",
+            "offset": 232
+          },
+          {
+            "name": "adaptive_mutation_max_rate",
+            "type": "double",
+            "offset": 240
+          },
+          {
+            "name": "adaptive_mutation_step",
+            "type": "double",
+            "offset": 248
+          },
+          {
+            "name": "adaptive_mutation_diversity_threshold",
+            "type": "double",
+            "offset": 256
+          },
+          {
+            "name": "adaptive_mutation_reset_on_improvement",
+            "type": "_Bool",
+            "offset": 264
+          },
+          {
+            "name": "secure_erasure_enabled",
+            "type": "_Bool",
+            "offset": 265
+          },
+          {
+            "name": "max_checkpoint_bytes",
+            "type": "size_t",
+            "offset": 272
+          },
+          {
+            "name": "checkpoint_buffer",
+            "type": "void *",
+            "offset": 280
+          },
+          {
+            "name": "checkpoint_buffer_size",
+            "type": "size_t",
+            "offset": 288
+          },
+          {
+            "name": "checkpoint_observer",
+            "type": "evo_checkpoint_observer_fn",
+            "offset": 296
+          },
+          {
+            "name": "checkpoint_observer_context",
+            "type": "void *",
+            "offset": 304
+          },
+          {
+            "name": "checkpoint_context_identity",
+            "type": "uint64_t",
+            "offset": 312
+          },
+          {
+            "name": "population_recycling_enabled",
+            "type": "_Bool",
+            "offset": 320
+          },
+          {
+            "name": "population_storage_observer",
+            "type": "evo_population_storage_observer_fn",
+            "offset": 328
+          },
+          {
+            "name": "population_storage_observer_context",
+            "type": "void *",
+            "offset": 336
+          },
+          {
+            "name": "evaluation_worker_count",
+            "type": "size_t",
+            "offset": 344
+          },
+          {
+            "name": "max_evaluation_worker_scratch_bytes",
+            "type": "size_t",
+            "offset": 352
+          },
+          {
+            "name": "evaluation_schedule_observer",
+            "type": "evo_evaluation_schedule_observer_fn",
+            "offset": 360
+          },
+          {
+            "name": "evaluation_schedule_observer_context",
+            "type": "void *",
+            "offset": 368
+          }
+        ],
+        "size": 376,
+        "alignment": 8
+      },
+      "evo_result": {
+        "fields": [
+          {
+            "name": "best_genome",
+            "type": "void *",
+            "offset": 0
+          },
+          {
+            "name": "best_fitness",
+            "type": "evo_fitness_t",
+            "offset": 8
+          },
+          {
+            "name": "generations_completed",
+            "type": "size_t",
+            "offset": 64
+          },
+          {
+            "name": "random_seed",
+            "type": "uint64_t",
+            "offset": 72
+          },
+          {
+            "name": "termination_reason",
+            "type": "evo_termination_reason_t",
+            "offset": 80
+          },
+          {
+            "name": "generation_statistics",
+            "type": "evo_generation_statistics_t",
+            "offset": 88
+          },
+          {
+            "name": "best_genome_size",
+            "type": "size_t",
+            "offset": 368
+          },
+          {
+            "name": "secure_erasure_policy_version",
+            "type": "uint32_t",
+            "offset": 376
+          },
+          {
+            "name": "secure_erasure_backend",
+            "type": "evo_secure_erasure_backend_t",
+            "offset": 380
+          },
+          {
+            "name": "secure_erasure_enabled",
+            "type": "_Bool",
+            "offset": 384
+          }
+        ],
+        "size": 392,
+        "alignment": 8
+      }
+    },
+    "callbacks": {
+      "evo_population_storage_observer_fn": "void (*)(const evo_population_storage_registry_t *, void *)",
+      "evo_evaluation_schedule_observer_fn": "void (*)(const evo_evaluation_schedule_t *, void *)",
+      "evo_generation_observer_fn": "void (*)(const evo_generation_result_view_t *, const evo_generation_statistics_t *, void *)",
+      "evo_checkpoint_observer_fn": "void (*)(const void *, size_t, const evo_checkpoint_view_t *, void *)",
+      "evo_generation_stop_fn": "_Bool (*)(const evo_generation_result_view_t *, const evo_generation_statistics_t *, void *)",
+      "evo_genome_distance_fn": "double (*)(const void *, const void *, size_t, void *)"
+    },
+    "functions": {
+      "evo_run": "evo_status_t (const evo_problem_t *, const evo_config_t *, void *, evo_result_t *)",
+      "evo_checkpoint_size": "evo_status_t (const evo_problem_t *, const evo_config_t *, size_t *)",
+      "evo_evaluation_worker_scratch_size": "evo_status_t (size_t, size_t, size_t *)",
+      "evo_checkpoint_inspect": "evo_status_t (const void *, size_t, size_t, evo_checkpoint_view_t *)",
+      "evo_checkpoint_candidate_inspect": "evo_status_t (const evo_checkpoint_view_t *, size_t, evo_checkpoint_candidate_view_t *)",
+      "evo_resume": "evo_status_t (const evo_problem_t *, const evo_config_t *, void *, const void *, size_t, evo_result_t *)",
+      "evo_result_destroy": "void (evo_result_t *)"
+    }
+  },
+  "product": {
+    "version": "0.43.0",
+    "commands": {
+      "analyze": {
+        "required": [
+          "--input",
+          "--manifest",
+          "--output"
+        ],
+        "optional": []
+      },
+      "evolve": {
+        "required": [
+          "--evidence",
+          "--input",
+          "--manifest",
+          "--output"
+        ],
+        "optional": [
+          "--checkpoint",
+          "--resume"
+        ]
+      },
+      "replay": {
+        "required": [
+          "--evidence",
+          "--input",
+          "--manifest",
+          "--output"
+        ],
+        "optional": [
+          "--checkpoint"
+        ]
+      },
+      "report": {
+        "required": [
+          "--evidence",
+          "--output"
+        ],
+        "optional": []
+      }
+    },
+    "providers": {
+      "catalyst.evo.provider.clang-analysis.v1": 1,
+      "catalyst.evo.provider.clang-ast.v1": 1,
+      "catalyst.evo.provider.linux-bwrap.v1": 1,
+      "catalyst.evo.provider.local-evaluation.v1": 1
+    },
+    "exit_statuses": {
+      "success": 0,
+      "internal": 1,
+      "usage": 2,
+      "configuration": 3,
+      "ingestion": 10,
+      "baseline_build": 11,
+      "correctness": 12,
+      "benchmark_ineligible": 13,
+      "analysis": 20,
+      "materialization": 21,
+      "candidate": 22,
+      "no_eligible_champion": 23,
+      "replay_mismatch": 24,
+      "resource": 70,
+      "interrupted": 130
+    },
+    "schemas": {
+      "evo-c-transformation-application-v1.schema.json": "500d453ae03951e7940fc651556eea96d10b14e59e77d7d8d0b9fa2c1e75fa11",
+      "evo-c-transformation-catalogue-v1.schema.json": "fcd65cc50f377707f971df311450468844db90ac46656394ed8468ad51fbad99",
+      "evo-command-analyze-v1.schema.json": "319653bfda9a97a3eca7ecc7f11b909665899036d211ba4bb7da8b8d836f0e04",
+      "evo-command-evolve-v1.schema.json": "2f60c677e54bd161361e5d44435f2f3d336bda30986344e44a31bd8f5b013a43",
+      "evo-command-replay-v1.schema.json": "e1e334994f23be924369941d2a0573c9543aa447c8d545f4b2a66dcc27df80a9",
+      "evo-command-report-v1.schema.json": "46db751136d9412eb3f2078c5fdc8cd732e8dddb8e5674888de031cf4da8ec5d",
+      "evo-evaluation-journal-v1.schema.json": "7540121296be1610974aa2a966008b4e8215b853c9f612ba30d1167ed2152c4a",
+      "evo-evidence-bundle-v1.schema.json": "36a67f3bc8e2fb61701ff27a6b564ab83c138790033fe299f20fe39d6af63171",
+      "evo-evolution-summary-v1.schema.json": "63924b0b0d865128b9ffec0ecc955aae3b7fdadc25cdfc8dd2b9c1e8fccc1184",
+      "evo-project-analysis-v1.schema.json": "761ff370de350fdbb03841b99883fe8ab84584243ca6a6b420d7b8e3ee011523",
+      "evo-project-assurance-v1.schema.json": "a6dcc5b47815e6c86a00e19426f513a5b4ab532a947a4f3e71f7d51ffa6a657d",
+      "evo-project-baseline-v1.schema.json": "ca58113aae183acefab169ebfdc84acc55b6fc29f94455702940343d53e7b900",
+      "evo-project-candidate-v1.schema.json": "20603952213f55f3ba8f6d1a1a6afc009d52b2657b7f8db4cd9ecb4fdc9ed1b8",
+      "evo-project-manifest-v1.schema.json": "be7cb9de257ae38580dab2f9cd97b2942743f890c8ddb32790f61949f66b4ff8",
+      "evo-project-measurement-v1.schema.json": "b9b17e58576fd6e1968ac0c73891a4dda2f0d9b1c522beef32966f4423fb6748",
+      "evo-project-orchestration-v1.schema.json": "af7a2b7e2e18b2d0e9d0e8959250bf86d41492bea704176587f8f73f97f5a105",
+      "evo-project-recipe-v1.schema.json": "4c64633e19240660352704f5b12d4f21c2458b8391d1e9e8bd8d2a176ff1dd31",
+      "evo-project-search-orchestration-trace-v1.schema.json": "0a1b13371ab0d650b4f80a106db72b6b6c4d3e3e355b159761dba8ce42c3d3c5",
+      "evo-project-search-v1.schema.json": "c3223f461c87a581099b64f2a38d3015425cd2db75c54b6027770dee529af974",
+      "evo-replay-evidence-v1.schema.json": "4e5f5f1e6039831dc31e7c0adecc5ef8017035c4f3d342acc9b23e3f67aec2d7"
+    }
+  }
+}

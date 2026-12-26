@@ -74,7 +74,13 @@ application milestones.
 that change reaches the release branch.** The installed `evo` runs `analyze`,
 `evolve`, `replay` and `report`, writes the sealed evidence bundle, and is proven
 on an oracle project and on an unmodified excerpt of fpgatools through both build
-frontends. The next increment is 1.0 stabilization in #56.
+frontends. An independent security and release review is still open. It does not hold
+these three issues; the owner decides on it with the 1.0 release under #56.
+
+**#56 is in progress.** [EVO-005](specs/EVO-005-compatibility-contract.md) and
+[ADR-0051](adr/ADR-0051-stability-contract-and-release-baseline.md) state and check
+what stays compatible, and list each acceptance criterion with its evidence. The
+1.0 release itself is the owner's decision.
 
 The [2026-10-27 issue reconciliation](engineering/reports/EVO-ISS-001-open-issue-reconciliation-20261027.md)
 records the merged evidence, audit closure conditions and remaining work.

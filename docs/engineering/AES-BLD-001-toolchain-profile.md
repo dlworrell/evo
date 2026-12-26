@@ -18,7 +18,7 @@ Catalyst-File-ID: urn:uuid:564921ad-3bda-4def-84a0-b519169e0b5a
 - Product version: 0.43.0
 - Installed reusable-core compatibility version: 0.37.0
 
-<!-- AES-BLD-INVENTORY installed_core=26 private_product=54 production=80 normative_tests=51 -->
+<!-- AES-BLD-INVENTORY installed_core=26 private_product=54 production=80 normative_tests=52 -->
 
 ## Build-output boundary
 
@@ -31,7 +31,7 @@ The machine profile retains `build.kind: c-library` so existing library symbol,
 consumer and metadata obligations stay active. Its complete source and install
 inventories also include the executable. There are 26 installed-core sources,
 54 private/product sources (53 foundation sources plus the program entry), and
-51 normative C fixtures. The private headers and foundation library are not
+52 normative C fixtures. The private headers and foundation library are not
 installed. Both frontends statically link the private program implementation;
 no uninstalled product library or source-relative runtime asset is required.
 
@@ -61,7 +61,7 @@ revision it projects to:
 - **54 private source-optimizer/product production sources**: 53 in
   `catalyst_evo_project_foundation` plus the standalone program entry;
 - **80 total production sources**; and
-- **51 normative build/test targets**.
+- **52 normative build/test targets**.
 
 `scripts/verify_aes_bld_profile.py` derives the CMake target membership, compares
 it byte-for-byte by ordered path against the machine inventory, validates every

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { readFile, stat } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
 
 import {
   AGENT_SCHEMA_VERSION,
@@ -113,8 +113,10 @@ async function acquireBytecode(options) {
     return options.bytecode.trim();
   }
   if (options.file !== undefined) {
+    let handle;
     try {
-      const file = await stat(options.file);
+      handle = await open(options.file, "r");
+      const file = await handle.stat();
       if (file.size > MAX_INPUT_CHARACTERS) {
         throw new AgentApiError(
           "BYTECODE_TOO_LARGE",
@@ -122,12 +124,14 @@ async function acquireBytecode(options) {
           { inputBytes: file.size, maximumByteLength: MAX_BYTECODE_BYTES },
         );
       }
-      return (await readFile(options.file, "utf8")).trim();
+      return (await handle.readFile("utf8")).trim();
     } catch (error) {
       if (error instanceof AgentApiError) throw error;
       throw new CliUsageError("The bytecode file could not be read.", {
         file: options.file,
       });
+    } finally {
+      await handle?.close();
     }
   }
   const stdin = process.stdin.isTTY ? "" : await readStdin();

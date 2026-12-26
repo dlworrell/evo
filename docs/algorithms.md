@@ -1120,7 +1120,7 @@ the one-sided sign test gives
 A tie or incomplete run is not a win. The finalist needs `P <= 1/60`, so `w >= 9`
 (`11/1024`). At most three finalists are tried, which bounds the chance of one
 false champion per run by `3/60 = 1/20`. `replay` tests one known candidate and
-uses `1/20`, which also needs `w >= 9` because `P(8 wins) = 56/1024`. The integers
+uses `1/20`, which also needs `w >= 9` because `P(at least 8 wins | no effect) = 56/1024`. The integers
 are exact and recorded in `evidence.json`. ADR-0050 has the reasons.
 
 ## AST-Aware Transformation Application

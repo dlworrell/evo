@@ -453,10 +453,11 @@ static evo_project_analysis_status_t evo_clang_source_open(
         return EVO_PROJECT_ANALYSIS_ERROR_PROVIDER;
     }
     if (fstat(descriptor, &metadata) == 0 && S_ISREG(metadata.st_mode) &&
-        metadata.st_size > 0 &&
+        metadata.st_size >= 0 &&
         (uintmax_t)metadata.st_size < (uintmax_t)SIZE_MAX) {
         source->size = (size_t)metadata.st_size;
-        source->bytes = evo_project_allocate_zeroed(source->size, 1U);
+        /* An empty unit is legal input, so the buffer always has one spare byte. */
+        source->bytes = evo_project_allocate_zeroed(source->size + 1U, 1U);
         status = source->bytes == NULL ? EVO_PROJECT_ANALYSIS_ERROR_OUT_OF_MEMORY
                                        : EVO_PROJECT_ANALYSIS_SUCCESS;
     }

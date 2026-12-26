@@ -55,6 +55,11 @@ concurrency:
   group: project-zero-${{ github.repository }}
   cancel-in-progress: false
 
+# Inspection only reads the repository. The mutation job asks for its own
+# write permissions, and runs only when the caller chose a mutation.
+permissions:
+  contents: read
+
 jobs:
   project-zero:
     runs-on: ubuntu-24.04
@@ -68,14 +73,18 @@ jobs:
       - name: Run Project Zero engine
         id: p0
         continue-on-error: true
+        env:
+          MODE: ${{ inputs.mode }}
+          REPOSITORY_STATE: ${{ inputs.repository_state }}
+          PROFILE: ${{ inputs.profile }}
         shell: bash
         run: |
           set -o pipefail
           mkdir -p build
           python3 tools/project_zero.py \
-            "${{ inputs.mode }}" \
-            --repository-state "${{ inputs.repository_state }}" \
-            --profile "${{ inputs.profile }}" \
+            "$MODE" \
+            --repository-state "$REPOSITORY_STATE" \
+            --profile "$PROFILE" \
             --output build/project-zero-report \
             | tee build/project-zero-console.log
           status=${PIPESTATUS[0]}
@@ -101,6 +110,44 @@ jobs:
             build/project-zero-console.log
           if-no-files-found: warn
           retention-days: 90
+
+      - name: Enforce verification or certification result
+        if: always() && (inputs.mode == 'verify' || inputs.mode == 'certify')
+        shell: bash
+        run: test "${{ steps.p0.outputs.engine_status }}" = "0"
+
+  # Each job has its own checkout, so this one runs the engine again to produce
+  # the report and the remediation files that it publishes.
+  mutate:
+    if: inputs.mutation_policy == 'create-issues' || inputs.mutation_policy == 'open-remediation-pr'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run Project Zero engine
+        continue-on-error: true
+        env:
+          MODE: ${{ inputs.mode }}
+          REPOSITORY_STATE: ${{ inputs.repository_state }}
+          PROFILE: ${{ inputs.profile }}
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p build
+          python3 tools/project_zero.py \
+            "$MODE" \
+            --repository-state "$REPOSITORY_STATE" \
+            --profile "$PROFILE" \
+            --output build/project-zero-report \
+            | tee build/project-zero-console.log
 
       - name: Create remediation issue
         if: inputs.mutation_policy == 'create-issues' && hashFiles('build/project-zero-report/findings.json') != ''
@@ -158,8 +205,3 @@ jobs:
             --head "$HEAD_BRANCH" \
             --title "Project Zero baseline remediation" \
             --body-file build/project-zero-report/executive-summary.md
-
-      - name: Enforce verification or certification result
-        if: always() && (inputs.mode == 'verify' || inputs.mode == 'certify')
-        shell: bash
-        run: test "${{ steps.p0.outputs.engine_status }}" = "0"
