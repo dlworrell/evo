@@ -6,13 +6,13 @@ Catalyst-File-ID: urn:uuid:f546fef5-59e2-4a04-9efe-b9acb7f4026d
 
 # EVO-003: Product Command Contract
 
-Status: Implemented for EVO 0.43.0; installed executable delivery remains #93
+Status: Implemented for EVO 0.43.0, with the installed executable of #93
 
 Version: 0.43.0
 
 Owner: EVO
 
-Governing ADRs: ADR-0016, ADR-0026, ADR-0044, ADR-0045
+Governing ADRs: ADR-0016, ADR-0026, ADR-0044, ADR-0045, ADR-0047, ADR-0050
 
 ## Purpose
 
@@ -27,12 +27,11 @@ executes no target-controlled command, and mutates no repository. The installed
 executor in #93 may execute only a plan that passed this contract and only
 through production providers delivered by #114.
 
-The draft installed executor for #93 now implements `analyze` and a derived
-`report` using accepted plans. `evolve`/`replay` remain unavailable before any
-target work. The full four-operation contract below is unchanged; the partial
-executor is specified in [ADR-0047](../adr/ADR-0047-standalone-cli-development-boundary.md)
-and the [standalone CLI guide](../guides/standalone-cli.md). This does not qualify
-the 0.44.0 milestone or expose the private foundation as installed public ABI.
+The installed executor for #93 implements all four operations from accepted
+plans. [ADR-0047](../adr/ADR-0047-standalone-cli-development-boundary.md) and
+[ADR-0050](../adr/ADR-0050-installed-evolution-and-evidence-bundle.md) specify it, and
+the [standalone CLI guide](../guides/standalone-cli.md) shows how to use it. This
+does not expose the private foundation as installed public ABI.
 
 ## Registry
 
@@ -95,7 +94,7 @@ permit checkpoint/resume in command-contract v1.
 
 Synopsis:
 
-`evolve --manifest <file> --input <project> --evidence <analysis> --output <directory> [--checkpoint <file>]`
+`evolve --manifest <file> --input <project> --evidence <analysis> --output <directory> [--checkpoint <file> [--resume]]`
 
 Required inputs:
 
@@ -106,7 +105,8 @@ Required inputs:
 - provider policy `catalyst.evo.provider-policy.v1`; and
 - all four production-provider roles.
 
-Resume is optional. If requested, the checkpoint path is mandatory and the
+Without `--resume`, `--checkpoint` names a new file that receives the finished
+evaluations. An existing file is refused. Resume is optional. If requested, the checkpoint path is mandatory and the
 executor must validate all checkpoint/product/provider identities before
 external execution.
 
@@ -125,7 +125,7 @@ catalogue, toolchain, target, workload, manifest, checkpoint, and artifact
 schema authority before launching target work.
 
 Replay requires all four production-provider roles and permits an explicit
-checkpoint path. A mismatch is a stable replay failure, not a request to
+checkpoint path, which it only compares with the recorded evidence. A mismatch is a stable replay failure, not a request to
 substitute the nearest available provider.
 
 ### `report`

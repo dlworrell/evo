@@ -418,6 +418,20 @@ static evo_project_json_status_t evo_project_json_parse_value(
     return EVO_PROJECT_JSON_SUCCESS;
 }
 
+size_t evo_project_json_token_bound(const char *json, size_t json_size)
+{
+    size_t bound = 1U;
+    size_t index;
+
+    for (index = 0U; index < json_size; index += 1U) {
+        bound += json[index] == '{' || json[index] == '[' || json[index] == ',' ||
+                         json[index] == ':'
+                     ? 1U
+                     : 0U;
+    }
+    return bound;
+}
+
 evo_project_json_status_t evo_project_json_parse(
     const char *text,
     size_t text_size,

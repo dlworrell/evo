@@ -53,6 +53,14 @@ evo_project_transformation_status_t evo_project_clang_ast_provider(
     void *context,
     evo_project_transformation_ast_result_t *result);
 
+/*
+ * Syntax-only Clang argv for one unit, built from the same reviewed flags as
+ * AST inspection. The caller releases the array; its strings are borrowed.
+ */
+char **evo_project_clang_frontend_arguments(
+    const evo_project_compilation_record_t *unit,
+    size_t *argument_count);
+
 void evo_project_clang_ast_context_destroy(
     evo_project_clang_ast_context_t *context);
 

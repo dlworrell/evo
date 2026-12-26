@@ -24,7 +24,6 @@ typedef struct evo_project_clang_ast_authority {
 
 typedef struct evo_project_clang_ast_constant_table {
     evo_project_transformation_byte_range_t name;
-    evo_project_transformation_byte_range_t initializer;
     bool has_static_storage;
     bool address_escapes;
 } evo_project_clang_ast_constant_table_t;

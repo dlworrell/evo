@@ -161,6 +161,7 @@ int main(void)
         "    if (!!flag) { total = total ^ 1U; }\n"
         "    return total + scale * 16U;\n"
         "}\n";
+    static const char plain_source[] = "int main(void) { return 0; }\n";
     static const char *const compile_arguments[] = {
         "cc", "-std=c17", "-c", "main.c"};
     static const char *const unsafe_arguments[] = {
@@ -202,7 +203,7 @@ int main(void)
         .network_access = false,
     };
     static const eligibility_t expected_eligibility[] = {
-        {"catalyst.evo.c.constant-table-to-static@1", 14U, 5U, 16U, 17U},
+        {"catalyst.evo.c.constant-table-to-static@1", 14U, 5U, 14U, 31U},
         {"catalyst.evo.c.assignment-to-compound@1 operator=add", 20U, 5U, 20U, 36U},
         {"catalyst.evo.c.double-negation-condition@1 context=if", 22U, 9U, 22U, 15U},
         {"catalyst.evo.c.assignment-to-compound@1 operator=bitwise-xor",
@@ -314,6 +315,17 @@ int main(void)
             strcmp(first_location, main_function->location_identity) == 0,
             "location identity stable across replay");
     }
+
+    check(
+        unlink(source_path) == 0 && write_text(source_path, plain_source),
+        "source without an opportunity prepared");
+    result = (evo_project_analysis_provider_result_t){0};
+    status = evo_project_clang_analysis_provider(&request, &context, &result);
+    check(
+        status == EVO_PROJECT_ANALYSIS_SUCCESS && result.completed &&
+            result.optimization_record_count == 0U &&
+            result.optimization_records == NULL,
+        "a source without an opportunity is valid evidence");
 
     unit.arguments = unsafe_arguments;
     unit.argument_count = sizeof(unsafe_arguments) / sizeof(unsafe_arguments[0]);

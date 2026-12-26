@@ -5,6 +5,10 @@ Acceptance: accepted by Donovan Worrell on 2026-11-01, as owner decision, by mer
 
 Date: 2026-10-27
 
+Amended by: [ADR-0050](ADR-0050-installed-evolution-and-evidence-bundle.md), which
+implements `evolve`, `replay`, checkpoints, full evidence checking and release-gate
+registration. Statements below that these are unavailable describe the first slice.
+
 ## Context
 
 ADR-0045 provides declarative command plans and ADR-0044 provides real built-in

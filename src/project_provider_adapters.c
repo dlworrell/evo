@@ -158,8 +158,10 @@ evo_project_assurance_status_t evo_project_sandbox_assurance_runner(
             .wall_timeout_ms = gate->timeout_ms,
             .network_access = gate->network_access,
         },
+        .cancel_requested = context->cancel_requested,
     };
     status = evo_project_sandbox_run(&command, &context->last_result);
+    context->last_status = status;
     if (status == EVO_PROJECT_SANDBOX_ERROR_OUT_OF_MEMORY) {
         return EVO_PROJECT_ASSURANCE_ERROR_OUT_OF_MEMORY;
     }
@@ -268,7 +270,7 @@ evo_project_measurement_status_t evo_project_sandbox_measurement_provider(
     void *opaque,
     evo_project_measurement_outcome_t *outcome)
 {
-    const evo_project_sandbox_measurement_context_t *context = opaque;
+    evo_project_sandbox_measurement_context_t *context = opaque;
     const evo_project_measurement_command_t *workload;
     const char *workspace;
     const char *binary_path;
@@ -325,8 +327,10 @@ evo_project_measurement_status_t evo_project_sandbox_measurement_provider(
             .wall_timeout_ms = request->timeout_ms,
             .network_access = workload->network_access,
         },
+        .cancel_requested = context->cancel_requested,
     };
     status = evo_project_sandbox_run(&command, &sandbox);
+    context->last_status = status;
     if (status == EVO_PROJECT_SANDBOX_ERROR_OUT_OF_MEMORY) {
         return EVO_PROJECT_MEASUREMENT_ERROR_OUT_OF_MEMORY;
     }

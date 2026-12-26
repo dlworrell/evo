@@ -1043,6 +1043,7 @@ static evo_project_transformation_status_t evo_ast_constant_table(
 {
     size_t declaration;
     size_t initializer;
+    evo_project_transformation_byte_range_t initializer_range;
     size_t location;
     size_t length;
     size_t member;
@@ -1063,7 +1064,7 @@ static evo_project_transformation_status_t evo_ast_constant_table(
         !evo_ast_string_is(json, initializer, "kind", "InitListExpr") ||
         evo_ast_member(json, declaration, "loc", &location) != 1 ||
         !evo_ast_endpoint(json, location, &table->name.start, &length, &macro) ||
-        !evo_ast_object_range(json, initializer, &table->initializer, &macro)) {
+        !evo_ast_object_range(json, initializer, &initializer_range, &macro)) {
         return status;
     }
     table->name.end = table->name.start + length;
@@ -1122,8 +1123,7 @@ evo_project_clang_ast_authorize_constant_table(
 {
     evo_clang_ast_json_t json = {0};
     evo_project_transformation_status_t status;
-    size_t root = 0U;
-    bool macro = false;
+    size_t index;
 
     if (authority == NULL || table == NULL) {
         return EVO_PROJECT_TRANSFORMATION_ERROR_AST_MALFORMED;
@@ -1133,10 +1133,26 @@ evo_project_clang_ast_authorize_constant_table(
     if (status != EVO_PROJECT_TRANSFORMATION_SUCCESS) {
         return status;
     }
-    status = evo_ast_find_exact(&json, target, "DeclStmt", NULL, &root, &macro);
-    if (status == EVO_PROJECT_TRANSFORMATION_SUCCESS) {
-        evo_ast_target_flags(&json, root, macro, authority);
-        status = evo_ast_constant_table(&json, root, table);
+    /* The target is the declaration up to its name. The initializer stays
+     * outside the edit, so its comments and layout cannot be affected. */
+    status = EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE;
+    for (index = 0U; index < json.token_count; index += 1U) {
+        evo_project_transformation_byte_range_t range;
+        bool macro = false;
+
+        if (json.tokens[index].type != EVO_PROJECT_JSON_OBJECT ||
+            !evo_ast_string_is(&json, index, "kind", "DeclStmt") ||
+            !evo_ast_object_range(&json, index, &range, &macro) ||
+            range.start != target.start) {
+            continue;
+        }
+        evo_ast_target_flags(&json, index, macro, authority);
+        status = evo_ast_constant_table(&json, index, table);
+        if (status == EVO_PROJECT_TRANSFORMATION_SUCCESS &&
+            table->name.end != target.end) {
+            status = EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE;
+        }
+        break;
     }
     authority->primary_reference_resolved =
         status == EVO_PROJECT_TRANSFORMATION_SUCCESS;
@@ -1371,6 +1387,9 @@ evo_project_transformation_status_t evo_project_clang_ast_scan(
             macro || evo_ast_token_contains(&json, target, "\"expansionLoc\"") ||
             evo_ast_token_contains(&json, target, "volatile")) {
             continue;
+        }
+        if (evo_ast_string_is(&json, index, "kind", "DeclStmt")) {
+            found.target.end = table.name.end;
         }
         found.function_token = function;
         if (!visit(&found, opaque)) {

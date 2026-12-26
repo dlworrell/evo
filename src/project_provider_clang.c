@@ -200,6 +200,12 @@ static bool evo_clang_relative_path_safe(const char *path)
     }
 }
 
+/* An include directory may also be the project root itself. */
+static bool evo_clang_include_path_safe(const char *path)
+{
+    return path != NULL && (strcmp(path, ".") == 0 || evo_clang_relative_path_safe(path));
+}
+
 static bool evo_clang_safe_define(const char *argument)
 {
     size_t index;
@@ -337,7 +343,7 @@ static char **evo_clang_build_arguments(
         }
         if (strcmp(argument, "-I") == 0) {
             if (index + 1U >= unit->argument_count ||
-                !evo_clang_relative_path_safe(unit->arguments[index + 1U])) {
+                !evo_clang_include_path_safe(unit->arguments[index + 1U])) {
                 evo_project_release(arguments);
                 return NULL;
             }
@@ -347,7 +353,7 @@ static char **evo_clang_build_arguments(
             continue;
         }
         if (strncmp(argument, "-I", 2U) == 0) {
-            if (!evo_clang_relative_path_safe(argument + 2U)) {
+            if (!evo_clang_include_path_safe(argument + 2U)) {
                 evo_project_release(arguments);
                 return NULL;
             }
@@ -925,7 +931,7 @@ static evo_project_analysis_status_t evo_clang_parse_ast(
     if (json == NULL || json_size == 0U || json_size == SIZE_MAX) {
         return EVO_PROJECT_ANALYSIS_ERROR_PROVIDER;
     }
-    token_capacity = json_size + 1U;
+    token_capacity = evo_project_json_token_bound(json, json_size);
     if (token_capacity > SIZE_MAX / sizeof(*tokens)) {
         return EVO_PROJECT_ANALYSIS_ERROR_RESOURCE_LIMIT;
     }
@@ -1116,6 +1122,8 @@ evo_project_analysis_status_t evo_project_clang_analysis_provider(
     result->declaration_count = context->declaration_count;
     result->declarations = context->declarations;
     result->optimization_record_count = context->optimization_record_count;
-    result->optimization_records = context->optimization_records;
+    result->optimization_records = context->optimization_record_count == 0U
+                                       ? NULL
+                                       : context->optimization_records;
     return EVO_PROJECT_ANALYSIS_SUCCESS;
 }

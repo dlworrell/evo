@@ -42,7 +42,7 @@ class ReleaseReadinessTest(unittest.TestCase):
         }
 
         self.assertEqual(candidate, production)
-        self.assertEqual(len(candidate), 22)
+        self.assertEqual(len(candidate), 23)
         self.assertTrue(
             {"production-providers", "production-provider-async"}.issubset(candidate)
         )

@@ -6,6 +6,7 @@
 
 #include "internal/project_baseline_owner.h"
 #include "internal/project_candidate.h"
+#include "internal/project_candidate_internal.h"
 #include "internal/project_fingerprint.h"
 #include "internal/project_json.h"
 #include "internal/project_recipe_owner.h"
@@ -782,10 +783,65 @@ static void test_output_inside_snapshot_failure(test_fixture_t *fixture)
     evo_project_candidate_destroy(&candidate);
 }
 
+static void test_patch_text(
+    const char *before,
+    const char *after,
+    const char *expected,
+    const char *message)
+{
+    static const char headers[] =
+        "diff --git a/f.c b/f.c\n--- a/f.c\n+++ b/f.c\n";
+    evo_candidate_buffer_t patch = {0};
+    const bool formatted =
+        evo_candidate_buffer_open(&patch, 4096U) &&
+        evo_candidate_append_file_patch(
+            &patch,
+            "f.c",
+            (const unsigned char *)before,
+            strlen(before),
+            (const unsigned char *)after,
+            strlen(after));
+
+    test_check(
+        formatted && patch.size == strlen(headers) + strlen(expected) &&
+            memcmp(patch.bytes, headers, strlen(headers)) == 0 &&
+            memcmp(patch.bytes + strlen(headers), expected, strlen(expected)) == 0,
+        message);
+    evo_candidate_buffer_close(&patch);
+}
+
+static void test_patch_format(void)
+{
+    test_patch_text(
+        "1\n2\n3\n4\n5\n6\n7\n8\n9\n",
+        "1\n2\n3\n4\nfive\n6\n7\n8\n9\n",
+        "@@ -2,7 +2,7 @@\n 2\n 3\n 4\n-5\n+five\n 6\n 7\n 8\n",
+        "a patch keeps three lines of context");
+    test_patch_text(
+        "1\n2\n3\n4\n5\n6\n7\n8\n9\n",
+        "one\n2\n3\n4\n5\n6\n7\neight\n9\n",
+        "@@ -1,9 +1,9 @@\n-1\n+one\n 2\n 3\n 4\n 5\n 6\n 7\n-8\n+eight\n 9\n",
+        "nearby changes share one hunk");
+    test_patch_text(
+        "1\n2\n3\n4\n5\n6\n7\n8\n9\n",
+        "0\n1\n2\n3\n4\n5\n6\n7\n8\n",
+        "@@ -1,3 +1,4 @@\n+0\n 1\n 2\n 3\n@@ -6,4 +7,3 @@\n 6\n 7\n 8\n-9\n",
+        "distant changes get their own hunks");
+    test_patch_text(
+        "1\n2",
+        "1\ntwo",
+        "@@ -1,2 +1,2 @@\n 1\n-2\n\\ No newline at end of file\n"
+        "+two\n\\ No newline at end of file\n",
+        "a missing final newline is marked");
+    test_patch_text(
+        "", "1\n", "@@ -0,0 +1,1 @@\n+1\n", "an empty side starts at line zero");
+}
+
 int main(void)
 {
     test_fixture_t fixture = {0};
 
+    test_patch_format();
     test_check(test_fixture_prepare(&fixture), "fixture preparation");
     if (test_failures == 0) {
         test_success_and_replay(&fixture);

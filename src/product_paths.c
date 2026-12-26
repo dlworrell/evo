@@ -250,7 +250,7 @@ bool evo_product_path_contains(const char *root, const char *path)
            (length == 1U || path[length] == '/' || path[length] == '\0');
 }
 
-bool evo_product_stage_prepare(const char *output, evo_product_stage_t *stage)
+bool evo_product_stage_resolve(const char *output, evo_product_stage_t *stage, bool *exists)
 {
     char argument[EVO_PRODUCT_PATH_BYTES];
     char parent[EVO_PRODUCT_PATH_BYTES];
@@ -292,13 +292,27 @@ bool evo_product_stage_prepare(const char *output, evo_product_stage_t *stage)
         errno = EACCES;
         return false;
     }
-    if (fstatat(stage->parent_fd, stage->output_name, &metadata, AT_SYMLINK_NOFOLLOW) == 0 || errno != ENOENT) {
-        errno = EEXIST;
+    *exists = fstatat(stage->parent_fd, stage->output_name, &metadata, AT_SYMLINK_NOFOLLOW) == 0;
+    if (!*exists && errno != ENOENT) {
         return false;
     }
     written = evo_project_format(stage->output_path, sizeof(stage->output_path), "%s/%s", stage->parent_path, stage->output_name);
     if (written <= 0 || (size_t)written >= sizeof(stage->output_path)) {
         errno = ENAMETOOLONG;
+        return false;
+    }
+    return true;
+}
+
+bool evo_product_stage_prepare(const char *output, evo_product_stage_t *stage)
+{
+    bool exists = false;
+
+    if (!evo_product_stage_resolve(output, stage, &exists)) {
+        return false;
+    }
+    if (exists) {
+        errno = EEXIST;
         return false;
     }
     return true;
@@ -387,6 +401,20 @@ static bool evo_product_remove_children(int directory_fd, size_t depth, size_t *
         success = false;
     }
     return closedir(directory) == 0 && success;
+}
+
+bool evo_product_remove_tree(int directory_fd, const char *name)
+{
+    size_t remaining = 1000000U;
+    const int child = openat(directory_fd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    bool success;
+
+    if (child < 0) {
+        return errno == ENOENT;
+    }
+    success = fchmod(child, 0700) == 0 && evo_product_remove_children(child, 0U, &remaining);
+    (void)close(child);
+    return success && unlinkat(directory_fd, name, AT_REMOVEDIR) == 0;
 }
 
 bool evo_product_stage_destroy(evo_product_stage_t *stage)

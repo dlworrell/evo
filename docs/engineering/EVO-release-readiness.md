@@ -65,6 +65,7 @@ the exact commit.
 | Project orchestration | `.github/workflows/project-orchestration.yml` | required | required | not applicable |
 | Production providers | `.github/workflows/production-providers.yml` | required | required | not applicable |
 | Production provider async lifecycle | `.github/workflows/production-provider-async.yml` | required | required | not applicable |
+| Standalone CLI | `.github/workflows/standalone.yml` | required | required | not applicable |
 | Project Zero | `.github/workflows/project-zero.yml` | not applicable | not applicable | not applicable |
 
 Project Zero is explicitly not a routine release gate. EVO-P0-002 is retained

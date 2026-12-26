@@ -318,6 +318,12 @@ static void exercise_constant_tables(
          EVO_PROJECT_TRANSFORMATION_SUCCESS,
          EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
          false},
+        {"comments in the initializer",
+         "const unsigned int table[2] = {1U, /* two */ 2U}; // end",
+         "table[i & 1U]",
+         EVO_PROJECT_TRANSFORMATION_SUCCESS,
+         EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+         false},
         {"nested table with sizeof and parentheses",
          "unsigned char const table[2][2] = {{1, -1 + 3}, {(5), FOUR}};",
          "(table)[i & 1U][0] + sizeof(table)",
@@ -385,6 +391,18 @@ static void exercise_constant_tables(
         evo_project_recipe_target_t target = {0};
         evo_project_transformation_ast_result_t result = {0};
         evo_project_transformation_status_t status;
+        /* The edit target ends with the name, before any initializer text. */
+        char head[64];
+        const size_t head_size =
+            (size_t)(strstr(cases[index].declaration, "table") -
+                     cases[index].declaration) +
+            strlen("table");
+        const int head_written = evo_project_format(
+            head,
+            sizeof(head),
+            "%.*s",
+            (int)head_size,
+            cases[index].declaration);
         const int written = evo_project_format(
             source,
             sizeof(source),
@@ -399,10 +417,11 @@ static void exercise_constant_tables(
 
         check(
             written > 0 && (size_t)written < sizeof(source) &&
+                head_written > 0 && (size_t)head_written < sizeof(head) &&
                 write_text(source_path, source) &&
                 prepare_target(
                     source,
-                    cases[index].declaration,
+                    head,
                     0U,
                     "location-table",
                     &target),

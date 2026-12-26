@@ -130,6 +130,7 @@ class InstalledContract:
                           ("analyze",), ("report", "--output"),
                           ("report", "--output", "x", "--output", "y", "--evidence", "z"),
                           ("report", "--evidence", "x", "--output", "y", "--resume"),
+                          ("evolve", "--manifest", "x", "--input", "x", "--evidence", "x", "--output", "y", "--resume"),
                           ("report", "--evidence", "x", "--output", "y", "--unknown", "z")):
             self.run(*arguments, status=2)
         output = self.root / "invalid-output"
@@ -162,7 +163,7 @@ class InstalledContract:
         for operation in ("evolve", "replay"):
             result = self.run(operation, "--manifest", "absent", "--input", "absent",
                               "--evidence", "absent", "--output", self.root / operation, status=3)
-            assert "operation-unavailable" in result.stderr
+            assert "evidence: the directory is missing or unsafe" in result.stderr, result.stderr
             self.no_partial(self.root / operation)
 
     def report_reader(self) -> None:

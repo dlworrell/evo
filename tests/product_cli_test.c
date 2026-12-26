@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 
 #include "internal/product_cli.h"
+#include "internal/product_evaluation.h"
 #include "internal/project_provider_sandbox.h"
 #include "internal/project_runtime.h"
 
@@ -22,8 +23,123 @@ static void check(bool result, const char *message)
     }
 }
 
+static void check_sha256(void)
+{
+    /* FIPS 180-4 examples, plus the one-million-"a" vector fed in odd pieces. */
+    static const struct {
+        const char *text;
+        const char *digest;
+    } vectors[] = {
+        {"", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+        {"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},
+        {"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+         "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"}};
+    char digest[EVO_PRODUCT_SHA256_TEXT_SIZE];
+    evo_product_sha256_t context;
+    char piece[1000];
+    size_t left = 1000000U;
+
+    for (size_t index = 0U; index < sizeof(vectors) / sizeof(vectors[0]); index += 1U) {
+        evo_product_sha256_begin(&context);
+        evo_product_sha256_update(&context, vectors[index].text, strlen(vectors[index].text));
+        evo_product_sha256_finish(&context, digest);
+        check(strcmp(digest, vectors[index].digest) == 0, "SHA-256 published example");
+    }
+    for (size_t index = 0U; index < sizeof(piece); index += 1U) {
+        piece[index] = 'a';
+    }
+    evo_product_sha256_begin(&context);
+    for (size_t size = 1U; left > 0U; size = size % 997U + 1U) {
+        const size_t next = size < left ? size : left;
+
+        evo_product_sha256_update(&context, piece, next);
+        left -= next;
+    }
+    evo_product_sha256_finish(&context, digest);
+    check(strcmp(digest, "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0") == 0,
+          "SHA-256 of a long input in uneven pieces");
+}
+
+static void check_bundle_seal(int root)
+{
+    char first[EVO_PRODUCT_SHA256_TEXT_SIZE];
+    char second[EVO_PRODUCT_SHA256_TEXT_SIZE];
+    int bundle;
+    int file;
+
+    check(mkdirat(root, "bundle", 0700) == 0 && mkdirat(root, "bundle/part", 0700) == 0, "create bundle fixture");
+    bundle = evo_product_open_relative(root, "bundle", true);
+    check(bundle >= 0, "open bundle fixture");
+    if (bundle < 0) {
+        return;
+    }
+    file = evo_product_open_relative(bundle, "part", true);
+    check(file >= 0 && evo_product_write(file, "inner", "two", 3U) && evo_product_write(bundle, "outer", "one", 3U), "write bundle files");
+    check(!evo_product_bundle_verify(bundle, first), "a bundle without a seal is refused");
+    check(evo_product_bundle_seal(bundle) && evo_product_bundle_verify(bundle, first), "a sealed bundle verifies");
+    check(evo_product_bundle_verify(bundle, second) && strcmp(first, second) == 0, "the seal is stable");
+    check(file >= 0 && evo_product_write(file, "added", "new", 3U) && !evo_product_bundle_verify(bundle, second), "an added file is refused");
+    check(unlinkat(bundle, "part/added", 0) == 0 && evo_product_bundle_verify(bundle, second), "the original set verifies again");
+    check(symlinkat("outer", bundle, "link") == 0 && !evo_product_bundle_verify(bundle, second), "a symbolic link is refused");
+    check(unlinkat(bundle, "link", 0) == 0 && unlinkat(bundle, "outer", 0) == 0 && !evo_product_bundle_verify(bundle, second), "a missing file is refused");
+    check(evo_product_write(bundle, "outer", "One", 3U) && !evo_product_bundle_verify(bundle, second), "a changed file is refused");
+    if (file >= 0) {
+        (void)close(file);
+    }
+    (void)close(bundle);
+    check(evo_product_remove_tree(root, "bundle"), "remove bundle fixture");
+}
+
+static void check_sign_test(void)
+{
+    evo_project_measurement_sample_t samples[2U * EVO_PRODUCT_CONFIRMATION_PAIRS] = {0};
+    evo_project_measurement_t measurement = {.sample_count = 2U * EVO_PRODUCT_CONFIRMATION_PAIRS, .samples = samples};
+    evo_product_sign_test_t test;
+
+    for (size_t index = 0U; index < measurement.sample_count; index += 1U) {
+        samples[index].subject = index % 2U == 0U ? EVO_PROJECT_MEASUREMENT_BASELINE : EVO_PROJECT_MEASUREMENT_CANDIDATE;
+        samples[index].phase = EVO_PROJECT_MEASUREMENT_RECORDED;
+        samples[index].pair_index = index / 2U;
+        samples[index].completed = true;
+        samples[index].runtime_ns = index % 2U == 0U ? 100U : 90U;
+    }
+    evo_product_sign_test(&measurement, &test);
+    check(test.pairs == 10U && test.wins == 10U && test.tail == 1U, "ten wins have one outcome in 1024");
+    samples[1].runtime_ns = 100U;
+    evo_product_sign_test(&measurement, &test);
+    check(test.wins == 9U && test.tail == 11U, "a tie counts against the candidate");
+    check(evo_product_sign_test_passes(&test, EVO_PRODUCT_CONFIRMATION_RISK), "nine of ten wins confirm a finalist");
+    samples[3].completed = false;
+    evo_product_sign_test(&measurement, &test);
+    check(test.wins == 8U && test.tail == 56U, "an incomplete run counts against the candidate");
+    check(!evo_product_sign_test_passes(&test, EVO_PRODUCT_CONFIRMATION_RISK) &&
+              !evo_product_sign_test_passes(&test, 20U),
+          "eight of ten wins confirm nothing");
+    test = (evo_product_sign_test_t){0};
+    check(!evo_product_sign_test_passes(&test, 20U), "no measurement confirms nothing");
+}
+
+static void check_json_token_bound(void)
+{
+    static const char *const documents[] = {
+        "0", "[]", "{}", "[1,2,3]", "{\"a\":{\"b\":[1,{\"c\":null}]},\"d,:\":\"[{\"}"};
+    evo_project_json_token_t tokens[64];
+
+    for (size_t index = 0U; index < sizeof(documents) / sizeof(documents[0]); index += 1U) {
+        const size_t size = strlen(documents[index]);
+        const size_t bound = evo_project_json_token_bound(documents[index], size);
+        size_t count = 0U;
+
+        check(bound <= 64U && evo_project_json_parse(documents[index], size, tokens, bound, 16U, &count) == EVO_PROJECT_JSON_SUCCESS && count <= bound,
+              "the token bound is enough for the document");
+    }
+}
+
 int main(void)
 {
+    check_sha256();
+    check_sign_test();
+    check_json_token_bound();
     char temporary[] = "/tmp/evo-product-cli-XXXXXX";
     char absolute[EVO_PRODUCT_PATH_BYTES];
     char path[EVO_PRODUCT_PATH_BYTES];
@@ -38,6 +154,7 @@ int main(void)
     if (directory < 0) {
         return 1;
     }
+    check_bundle_seal(directory);
     check(evo_product_write(directory, "source", "original", 8U), "create regular source fixture");
     check(symlinkat("source", directory, "alias") == 0, "create symlink fixture");
     check(evo_product_open_relative(directory, "alias", false) < 0, "reject symlink file");

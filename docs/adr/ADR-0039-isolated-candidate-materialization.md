@@ -74,7 +74,8 @@ the uninstalled source-optimizer foundation.
 9. One deterministic normalized unified patch is generated in baseline file
    order. Changed-file inventory records before/after size and diagnostic
    fingerprint plus edit count. No-change files are omitted from the patch and
-   changed-file inventory.
+   changed-file inventory. The patch is a unified diff with three lines of
+   context (ADR-0050); it was one whole-file hunk before that.
 10. The candidate diagnostic fingerprint is derived from a versioned domain,
     baseline fingerprint, recipe fingerprint, complete candidate file sequence
     with path/size/source mode/content fingerprint, and normalized patch bytes.

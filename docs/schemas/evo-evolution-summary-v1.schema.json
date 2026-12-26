@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catalyst.example/schemas/evo-evolution-summary-v1.schema.json",
+  "title": "Catalyst EVO Evolution Summary v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "operation",
+    "product_version",
+    "decision",
+    "baseline_fingerprint",
+    "analysis_fingerprint",
+    "recipe_fingerprint",
+    "candidate_fingerprint",
+    "workload",
+    "changes",
+    "disqualified_finalists",
+    "baseline_median_ns",
+    "champion_median_ns",
+    "improvement_ppm",
+    "sign_test_pairs",
+    "sign_test_wins",
+    "derived_projection",
+    "universal_improvement_claim",
+    "globally_optimal_claim"
+  ],
+  "properties": {
+    "schema": {
+      "const": "catalyst.evo.evolution-summary.v1"
+    },
+    "operation": {
+      "enum": [
+        "evolve",
+        "replay"
+      ]
+    },
+    "product_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "decision": {
+      "enum": [
+        "champion",
+        "reproduced"
+      ]
+    },
+    "baseline_fingerprint": {
+      "type": "string",
+      "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+    },
+    "analysis_fingerprint": {
+      "type": "string",
+      "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+    },
+    "recipe_fingerprint": {
+      "type": "string",
+      "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+    },
+    "candidate_fingerprint": {
+      "type": "string",
+      "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+    },
+    "workload": {
+      "type": "string",
+      "minLength": 1
+    },
+    "changes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "disqualified_finalists": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "baseline_median_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "champion_median_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "improvement_ppm": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sign_test_pairs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sign_test_wins": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "derived_projection": {
+      "const": true
+    },
+    "universal_improvement_claim": {
+      "const": false
+    },
+    "globally_optimal_claim": {
+      "const": false
+    }
+  }
+}

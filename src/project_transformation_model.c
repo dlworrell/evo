@@ -649,6 +649,7 @@ static evo_project_transformation_status_t evo_transform_constant_table(
     const size_t target_size = ast->target.end - ast->target.start;
     const bool already = ast->form == EVO_PROJECT_AST_STATIC_CONSTANT_TABLE;
     unsigned char *replacement;
+    size_t index;
     evo_project_transformation_status_t status;
 
     if (ast->operator_kind != EVO_PROJECT_TRANSFORMATION_OPERATOR_NONE ||
@@ -656,7 +657,7 @@ static evo_project_transformation_status_t evo_transform_constant_table(
         !ast->primary_plain_identifier || ast->volatile_access ||
         !ast->result_type_matches_primary ||
         !evo_transform_range_valid(ast->primary, ast->target, true) ||
-        !evo_transform_range_valid(ast->operand, ast->target, true) ||
+        !evo_transform_range_empty(ast->operand) ||
         !evo_transform_range_empty(ast->duplicate_primary) ||
         !evo_transform_range_empty(ast->literal) ||
         ast->duplicate_declaration_identity != NULL ||
@@ -665,10 +666,7 @@ static evo_project_transformation_status_t evo_transform_constant_table(
             limits->max_string_bytes,
             false) ||
         !evo_transform_basic_identifier(source, ast->primary) ||
-        ast->primary.end >= ast->operand.start ||
-        source[ast->operand.start] != (unsigned char)'{' ||
-        source[ast->operand.end - 1U] != (unsigned char)'}' ||
-        source[ast->target.end - 1U] != (unsigned char)';' ||
+        ast->primary.end != ast->target.end ||
         !evo_transform_plain_specifiers(
             source, ast->target.start, ast->primary.start, already)) {
         return EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE;
@@ -692,9 +690,12 @@ static evo_project_transformation_status_t evo_transform_constant_table(
     if (replacement == NULL) {
         return EVO_PROJECT_TRANSFORMATION_ERROR_OUT_OF_MEMORY;
     }
-    (void)memcpy(replacement, prefix, prefix_size);
-    (void)memcpy(
-        replacement + prefix_size, source + ast->target.start, target_size);
+    for (index = 0U; index < prefix_size; index += 1U) {
+        replacement[index] = (unsigned char)prefix[index];
+    }
+    for (index = 0U; index < target_size; index += 1U) {
+        replacement[prefix_size + index] = source[ast->target.start + index];
+    }
     status = evo_transform_prepare_edit(
         source,
         ast->target,
