@@ -121,6 +121,8 @@ def check_champion(project: Project, changed_file: str, function: str) -> None:
     assert patch.read_text().count("\n+") - patch.read_text().count("\n+++") == len(evidence["changes"])
     patched = project.root / "patched"
     shutil.copytree(bundle / "baseline/snapshot", patched)
+    # The bundle is published read-only, and a copy keeps those permissions.
+    subprocess.run(["chmod", "-R", "u+w", str(patched)], check=True)
     assert snapshot(patched) == {name: data for name, data in project.original.items() if name in snapshot(patched)}
     subprocess.run(["git", "apply", str(patch)], cwd=patched, check=True)
     again = subprocess.run(["git", "apply", "--check", str(patch)], cwd=patched, capture_output=True, check=False)

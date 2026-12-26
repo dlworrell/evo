@@ -25,6 +25,8 @@
 #define EVO_PRODUCT_DECLARED_PROFILE "declared-build"
 #define EVO_PRODUCT_FRONTEND_PROFILE "clang-frontend"
 
+typedef char evo_product_name_t[48];
+
 static bool evo_product_copy(char *output, size_t capacity, const char *value)
 {
     const int written = evo_project_format(output, capacity, "%s", value);
@@ -747,7 +749,7 @@ static int evo_product_trial_assure(evo_product_engine_t *engine, bool finalist,
     const evo_project_manifest_budget_t *budget = &session->manifest.budget;
     const size_t capacity = 3U + session->baseline.compilation_unit_count;
     evo_project_assurance_gate_t *gates = evo_project_allocate_zeroed(capacity, sizeof(*gates));
-    char(*names)[48] = evo_project_allocate_zeroed(capacity, sizeof(*names));
+    evo_product_name_t *names = evo_project_allocate_zeroed(capacity, sizeof(*names));
     evo_project_sandbox_assurance_context_t runner = {
         .toolchain_identity = engine->toolchain,
         .max_diagnostic_bytes = 4096U,
@@ -764,10 +766,13 @@ static int evo_product_trial_assure(evo_product_engine_t *engine, bool finalist,
         size_t argument_count = 0U;
         char **arguments = NULL;
 
-        if (declared ? command->argument_count == 0U : (!finalist || !evo_product_unit_changed(&trial->candidate, unit->file))) {
+        if (command != NULL && command->argument_count == 0U) {
             continue;
         }
-        if (declared) {
+        if (unit != NULL && (!finalist || !evo_product_unit_changed(&trial->candidate, unit->file))) {
+            continue;
+        }
+        if (command != NULL) {
             argument_count = command->argument_count;
             arguments = evo_product_gate_arguments(argument_count, command->arguments);
         } else {
@@ -781,7 +786,7 @@ static int evo_product_trial_assure(evo_product_engine_t *engine, bool finalist,
             break;
         }
         (void)evo_project_format(names[count], sizeof(names[count]), declared ? "%s" : "%s-%zu",
-                                 declared ? command->stage_id : EVO_PRODUCT_FRONTEND_PROFILE, index - (declared ? index : 3U));
+                                 command != NULL ? command->stage_id : EVO_PRODUCT_FRONTEND_PROFILE, index - (declared ? index : 3U));
         gates[count] = (evo_project_assurance_gate_t){
             .gate_id = names[count],
             .profile_id = declared ? EVO_PRODUCT_DECLARED_PROFILE : EVO_PRODUCT_FRONTEND_PROFILE,
