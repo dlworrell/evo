@@ -296,7 +296,7 @@ make check
 ```
 
 `CMakePresets.json`, `configure.ac`, and `Makefile.am` enumerate the same 26
-installed-core sources, 54 private/product sources, and 51
+installed-core sources, 54 private/product sources, and 52
 normative tests. CI also compares staged install
 manifests, public symbols, package metadata, and a downstream consumer built
 against each installed result. See
@@ -355,6 +355,8 @@ The foundation headers/library remain private. The installed `evo` binary runs
 publishes a sealed evidence bundle (#93, #68, #69;
 [ADR-0050](docs/adr/ADR-0050-installed-evolution-and-evidence-bundle.md)). Final
 stabilization (#56) remains.
+[EVO-005](docs/specs/EVO-005-compatibility-contract.md) states what stays
+compatible between versions and which systems are supported.
 
 EVO 0.16.0 composes the complete deterministic generation pipeline into a
 bounded public `evo_run`. Generation zero is constructed, initialized,
