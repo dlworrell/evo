@@ -157,10 +157,23 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Install build tools
+      - name: Install build tools and isolation runtime
         run: |
           sudo apt-get update
-          sudo apt-get install --yes autoconf automake libtool clang-18 gcc-13 cmake ninja-build pkg-config
+          sudo apt-get install --yes autoconf automake libtool bubblewrap clang clang-18 gcc-13 cmake ninja-build pkg-config
+      - name: Enable hosted-runner user namespaces
+        run: |
+          if sysctl kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          if sysctl kernel.unprivileged_userns_clone >/dev/null 2>&1; then
+            sudo sysctl -w kernel.unprivileged_userns_clone=1
+          fi
+      - name: Establish trusted system tool directories
+        run: |
+          stat -Lc '%U %G %a %n' /usr/local/bin /usr/bin /bin
+          sudo chmod go-w /usr/local/bin /usr/bin /bin
+          stat -Lc '%U %G %a %n' /usr/local/bin /usr/bin /bin
       - name: Make the release archive
         env:
           CC: gcc-13
@@ -199,7 +212,7 @@ jobs:
         env:
           CC: gcc-13
         run: |
-          python3 tests/test_standalone_cli.py --prefix "$RUNNER_TEMP/evo-prefix"
+          python3 tests/test_standalone_cli.py --prefix "$RUNNER_TEMP/evo-prefix" --require-providers
           sh scripts/verify-installed-core-version.sh "$RUNNER_TEMP/evo-prefix"
       - name: Upload the release archive
         if: matrix.frontend == 'autotools-gcc'
