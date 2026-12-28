@@ -4,7 +4,9 @@ D1 the repository's own list is valid;
 D2 a wrong reason, a long or empty comment, a missing file, a missing or needless waiver and a duplicate are refused;
 D3 a result without an entry, or beyond its entry's count, is reported; --strict makes that exit 1;
 D4 only alerts within an entry's count are dismissed, and dismissed alerts use up that count;
-D5 nothing changes without --apply; with it, the reason and comment of the entry are sent.
+D5 nothing changes without --apply; with it, the reason and comment of the entry are sent;
+D6 --approved handles only the named alerts on the named pull request, and stops before any change when one of them
+   has no disposition, is not found or exceeds its count.
 """
 from __future__ import annotations
 
@@ -114,6 +116,45 @@ class DispositionsTest(unittest.TestCase):
             self.assertEqual(len(changed), patches)
         self.assertEqual(changed[0], ("PATCH", "/repos/o/r/code-scanning/alerts/7", {
             "state": "dismissed", "dismissed_reason": "used in tests", "dismissed_comment": "A test."}))
+
+    def approvals(self, text: str) -> Path:
+        path = self.root / "approvals.toml"
+        path.write_text(f'schema = "{dp.APPROVALS_SCHEMA}"\n{text}', encoding="utf-8")
+        return path
+
+    def test_d6_approvals_file(self) -> None:
+        ref, approved = dp.load_approvals(dp.load())
+        self.assertRegex(ref, r"^refs/pull/\d+/merge$")
+        self.assertTrue(approved)
+        entries = self.load(GOOD)
+        named = '[[alert]]\npath = "a.js"\nrule = "js/x"\n'
+        good = 'ref = "refs/pull/1/merge"\n' + named
+        self.assertEqual(dp.load_approvals(entries, self.approvals(good)), ("refs/pull/1/merge", {("a.js", "js/x")}))
+        for text in (named, 'ref = "refs/heads/main"\n' + named, 'ref = "refs/pull/1/merge"\n', good + named,
+                     good.replace("js/x", "js/other")):
+            with self.subTest(text), self.assertRaises(ValueError):
+                dp.load_approvals(entries, self.approvals(text))
+
+    def test_d6_apply(self) -> None:
+        entries = self.load(GOOD, {**GOOD, "rule": "js/other"})
+        path = self.approvals('ref = "refs/pull/1/merge"\n[[alert]]\npath = "a.js"\nrule = "js/x"\n')
+        more = [alert(8), alert(10)]
+        for opened, code, numbers in (([alert(7), alert(9, rule="js/other")], 0, [7]),
+                                      ([alert(9, rule="js/other")], 2, []), ([alert(7), *more], 2, [])):
+            calls = []
+
+            def request(method, url, token, body=None):
+                calls.append((method, url))
+                return opened if "state=open" in url else []
+
+            with self.subTest(numbers=numbers, code=code), mock.patch.object(dp, "load", return_value=entries), \
+                    mock.patch.object(dp, "load_approvals", return_value=dp.load_approvals(entries, path)), \
+                    mock.patch.object(dp, "request", request), mock.patch.dict("os.environ", {"GITHUB_TOKEN": "t"}), \
+                    redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(dp.main(["dismiss", "--repository", "o/r", "--approved", "--apply"]), code)
+                self.assertEqual([url for method, url in calls if method == "PATCH"],
+                                 [f"/repos/o/r/code-scanning/alerts/{number}" for number in numbers])
+                self.assertIn("ref=refs/pull/1/merge", calls[0][1])
 
 
 if __name__ == "__main__":
