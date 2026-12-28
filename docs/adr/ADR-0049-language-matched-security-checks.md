@@ -249,3 +249,29 @@ be fixed in the way its authors intended, or waived with a reason and a plan.
 - No path or rule is excluded from the scans, and nothing blocks that did not
   block before.
 - A change to a listed file may need a new count.
+
+## Amendment 4 (2026-12-27): merging a list approves its dismissals
+
+Status: Proposed. The owner accepts it by merging the pull request that adds it.
+
+### Context
+
+The dispositions workflow runs only from `main`, so it cannot clear alerts that
+block a release to `main`. That left dismissing them by hand, one at a time.
+
+### Decision
+
+1. `docs/engineering/code-scanning-approvals.toml` names a pull request and the
+   paths and rules whose alerts the owner approves for dismissal.
+2. Merging a change to that file into `dev-daily` starts the same workflow. It
+   dismisses only those alerts, with the reasons and comments already recorded
+   in the dispositions file. This replaces "it never runs by itself" in
+   Amendment 3 for this one case: the merge is the owner's start.
+3. An approved alert without a disposition, one that the scan does not show, or
+   one beyond its recorded count stops the run before anything is dismissed.
+
+### Consequences
+
+- An approval is a merged, signed commit that shows who approved what.
+- A merge made for another reason changes nothing, unless it changes this file.
+- Agents may prepare the file. They do not merge it.

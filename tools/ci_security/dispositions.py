@@ -10,6 +10,9 @@ no entry covers is reported as a warning: it needs a fix or a disposition.
 ``dismiss`` applies the entries to the open alerts of one branch through the
 GitHub API. It changes nothing without ``--apply``, and it leaves every alert
 of a path and rule open when there are more of them than the entry counts.
+With ``--approved`` it handles only the alerts that
+docs/engineering/code-scanning-approvals.toml names, on the ref named there, and
+fails unless each of them ends up dismissed.
 
 Exit codes: 0 done, 1 undisposed results with ``check --strict``, 2 invalid
 input or a failed request.
@@ -19,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import tomllib
 import urllib.error
@@ -31,7 +35,10 @@ import sarif_gate
 ROOT = Path(__file__).resolve().parents[2]
 DISPOSITIONS = ROOT / "docs/engineering/code-scanning-dispositions.toml"
 WAIVERS = ROOT / "docs/engineering/CODE-SCANNING-WAIVERS.md"
+APPROVALS = ROOT / "docs/engineering/code-scanning-approvals.toml"
 SCHEMA = "evo.code-scanning-dispositions.v1"
+APPROVALS_SCHEMA = "evo.code-scanning-approvals.v1"
+APPROVED_REF = re.compile(r"refs/pull/[1-9][0-9]*/merge")
 WONT_FIX = "won't fix"
 REASONS = ("false positive", "used in tests", WONT_FIX)
 COMMENT_LIMIT = 280  # GitHub's limit for dismissed_comment
@@ -68,6 +75,23 @@ def load(path: Path = DISPOSITIONS, waivers: Path = WAIVERS, root: Path = ROOT) 
             raise ValueError(f"{name}: {waiver} is not in {waivers.name}")
         entries[key] = entry
     return entries
+
+
+def load_approvals(entries: dict, path: Path = APPROVALS) -> tuple[str, set[tuple[str, str]]]:
+    """The pull request ref and the listed (path, rule) pairs, each of which needs a disposition."""
+    document = tomllib.loads(path.read_text(encoding="utf-8"))
+    if document.get("schema") != APPROVALS_SCHEMA:
+        raise ValueError(f"schema must be {APPROVALS_SCHEMA}")
+    ref = document.get("ref")
+    if not isinstance(ref, str) or not APPROVED_REF.fullmatch(ref):
+        raise ValueError("ref must be refs/pull/<number>/merge")
+    approved = [(alert.get("path"), alert.get("rule")) for alert in document.get("alert") or []]
+    if not approved or len(set(approved)) != len(approved):
+        raise ValueError("approvals must name at least one alert, each once")
+    for key in approved:
+        if key not in entries:
+            raise ValueError(f"{key[0]} {key[1]}: approved without a disposition")
+    return ref, set(approved)
 
 
 def compare(entries: dict, found: list[dict]) -> tuple[list[dict], list[tuple]]:
@@ -141,7 +165,19 @@ def run_check(args, entries: dict) -> int:
 
 def run_dismiss(args, entries: dict) -> int:
     token = os.environ["GITHUB_TOKEN"]
-    dismissals, skipped = plan(entries, list_alerts(args.repository, args.ref, token))
+    ref, approved = load_approvals(entries) if args.approved else (args.ref, None)
+    alerts = list_alerts(args.repository, ref, token)
+    dismissals, skipped = plan(entries, alerts)
+    if approved is not None:
+        seen = {(((alert.get("most_recent_instance") or {}).get("location") or {}).get("path"),
+                 (alert.get("rule") or {}).get("id")) for alert in alerts}
+        blocked = {key for key, _ in skipped}
+        unmet = sorted(key for key in approved if key not in seen or key in blocked)
+        if unmet:
+            raise ValueError("nothing dismissed: not found, or more than the recorded count: "
+                             + ", ".join(f"{path} {rule}" for path, rule in unmet))
+        dismissals = [(number, entry) for number, entry in dismissals if (entry["path"], entry["rule"]) in approved]
+        skipped = []
     for (path, rule), numbers in skipped:
         print(f"left open: {path} {rule} {numbers}: no entry covers all of them")
     for number, entry in dismissals:
@@ -165,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     dismiss = commands.add_parser("dismiss", help="dismiss the listed alerts (dry run without --apply)")
     dismiss.add_argument("--repository", required=True)
     dismiss.add_argument("--ref", default="refs/heads/main")
+    dismiss.add_argument("--approved", action="store_true", help="only the alerts and ref of the approvals file")
     dismiss.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
     try:
