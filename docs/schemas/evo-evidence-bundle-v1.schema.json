@@ -1,0 +1,449 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catalyst.example/schemas/evo-evidence-bundle-v1.schema.json",
+  "title": "Catalyst EVO Evidence Bundle v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_version",
+    "operation",
+    "product_version",
+    "decision",
+    "identities",
+    "providers",
+    "policies",
+    "environment",
+    "search",
+    "measurement",
+    "changes",
+    "disqualified_finalists",
+    "claims",
+    "limitations",
+    "source_modified",
+    "universal_improvement_claim",
+    "globally_optimal_claim"
+  ],
+  "properties": {
+    "schema": {
+      "const": "catalyst.evo.evidence-bundle.v1"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "operation": {
+      "const": "evolve"
+    },
+    "product_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "decision": {
+      "const": "champion"
+    },
+    "identities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifest",
+        "source",
+        "manifest_fingerprint",
+        "baseline_fingerprint",
+        "analysis_fingerprint",
+        "search_fingerprint",
+        "recipe_fingerprint",
+        "candidate_fingerprint",
+        "assurance_fingerprint",
+        "measurement_fingerprint"
+      ],
+      "properties": {
+        "manifest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "manifest_fingerprint": {
+          "type": "string",
+          "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+        },
+        "baseline_fingerprint": {
+          "type": "string",
+          "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+        },
+        "analysis_fingerprint": {
+          "type": "string",
+          "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+        },
+        "search_fingerprint": {
+          "type": "string",
+          "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+        },
+        "recipe_fingerprint": {
+          "type": "string",
+          "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+        },
+        "candidate_fingerprint": {
+          "type": "string",
+          "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+        },
+        "assurance_fingerprint": {
+          "type": "string",
+          "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+        },
+        "measurement_fingerprint": {
+          "type": "string",
+          "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+        }
+      }
+    },
+    "providers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "identity",
+          "implementation_version",
+          "capabilities"
+        ],
+        "properties": {
+          "identity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "implementation_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "capabilities": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "policies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "catalogue",
+        "catalogue_version",
+        "search",
+        "orchestration",
+        "assurance",
+        "assurance_fingerprint",
+        "measurement",
+        "measurement_fingerprint"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "catalogue": {
+          "type": "string",
+          "minLength": 1
+        },
+        "catalogue_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "search": {
+          "type": "string",
+          "minLength": 1
+        },
+        "orchestration": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assurance": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assurance_fingerprint": {
+          "type": "string",
+          "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+        },
+        "measurement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "measurement_fingerprint": {
+          "type": "string",
+          "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "toolchain",
+        "clang",
+        "hardware",
+        "operating_system"
+      ],
+      "properties": {
+        "toolchain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clang": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hardware": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operating_system": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "search": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "random_seed",
+        "population",
+        "generation_limit",
+        "generations_completed",
+        "distinct_recipes",
+        "rejected_recipes"
+      ],
+      "properties": {
+        "random_seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "population": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "generation_limit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "generations_completed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "distinct_recipes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejected_recipes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workload",
+        "comparison",
+        "baseline_median_ns",
+        "champion_median_ns",
+        "improvement_ppm",
+        "baseline_program",
+        "champion_program",
+        "sign_test"
+      ],
+      "properties": {
+        "workload": {
+          "type": "string",
+          "minLength": 1
+        },
+        "comparison": {
+          "const": "faster"
+        },
+        "baseline_median_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "champion_median_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "improvement_ppm": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "baseline_program": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "champion_program": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "sign_test": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pairs",
+            "wins",
+            "tail_outcomes",
+            "total_outcomes",
+            "accepted_risk_denominator"
+          ],
+          "properties": {
+            "pairs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "wins": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tail_outcomes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "total_outcomes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "accepted_risk_denominator": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "line",
+          "before_start",
+          "before_end",
+          "after_start",
+          "after_end",
+          "transformation",
+          "transformation_version",
+          "record_identity",
+          "application_fingerprint",
+          "evidence"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "before_start": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "before_end": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "after_start": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "after_end": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "transformation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "transformation_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "record_identity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "application_fingerprint": {
+            "type": "string",
+            "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "disqualified_finalists": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "recipe_fingerprint",
+          "candidate_fingerprint",
+          "reason",
+          "evidence"
+        ],
+        "properties": {
+          "recipe_fingerprint": {
+            "type": "string",
+            "pattern": "^fnv1a64-v1:[0-9a-f]{16}$"
+          },
+          "candidate_fingerprint": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "maxItems": 2
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "source_modified": {
+      "const": false
+    },
+    "universal_improvement_claim": {
+      "const": false
+    },
+    "globally_optimal_claim": {
+      "const": false
+    }
+  }
+}

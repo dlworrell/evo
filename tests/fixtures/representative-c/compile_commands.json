@@ -1,0 +1,4 @@
+[
+{"directory":".","file":"wire_lookup.c","arguments":["cc","-std=gnu17","-D_GNU_SOURCE","-O2","-c","wire_lookup.c"]},
+{"directory":".","file":"wire_pins.c","arguments":["cc","-std=gnu17","-D_GNU_SOURCE","-O2","-c","wire_pins.c"]}
+]

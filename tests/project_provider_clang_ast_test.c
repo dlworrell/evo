@@ -294,6 +294,151 @@ static void exercise_source(
     check(!result.contains_comment, "target comment-free");
     check(!result.contains_preprocessor, "target preprocessor-free");
 }
+
+typedef struct table_case {
+    const char *name;
+    const char *declaration;
+    const char *use;
+    evo_project_transformation_status_t status;
+    evo_project_transformation_ast_form_t form;
+    bool address_escapes;
+} table_case_t;
+
+static void exercise_constant_tables(
+    const char *workspace,
+    const char *source_path,
+    const evo_project_compilation_record_t *unit,
+    evo_project_clang_ast_context_t *context)
+{
+    static const char identity[] = "catalyst.evo.c.constant-table-to-static";
+    static const table_case_t cases[] = {
+        {"automatic table",
+         "const unsigned int table[4] = {1U, 2U, 3U, 4U};",
+         "table[i & 3U]",
+         EVO_PROJECT_TRANSFORMATION_SUCCESS,
+         EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+         false},
+        {"comments in the initializer",
+         "const unsigned int table[2] = {1U, /* two */ 2U}; // end",
+         "table[i & 1U]",
+         EVO_PROJECT_TRANSFORMATION_SUCCESS,
+         EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+         false},
+        {"nested table with sizeof and parentheses",
+         "unsigned char const table[2][2] = {{1, -1 + 3}, {(5), FOUR}};",
+         "(table)[i & 1U][0] + sizeof(table)",
+         EVO_PROJECT_TRANSFORMATION_SUCCESS,
+         EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+         false},
+        {"static table",
+         "static const unsigned int table[2] = {1U, 2U};",
+         "table[i & 1U]",
+         EVO_PROJECT_TRANSFORMATION_SUCCESS,
+         EVO_PROJECT_AST_STATIC_CONSTANT_TABLE,
+         false},
+        {"decayed table escapes",
+         "const unsigned int table[2] = {1U, 2U};",
+         "*(table + (i & 1U))",
+         EVO_PROJECT_TRANSFORMATION_SUCCESS,
+         EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+         true},
+        {"element address escapes",
+         "const unsigned int table[2] = {1U, 2U};",
+         "*&table[i & 1U]",
+         EVO_PROJECT_TRANSFORMATION_SUCCESS,
+         EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+         true},
+        {"mutable table",
+         "unsigned int table[2] = {1U, 2U};",
+         "table[i & 1U]",
+         EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE,
+         EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+         false},
+        {"runtime initializer",
+         "const unsigned int table[2] = {1U, i};",
+         "table[i & 1U]",
+         EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE,
+         EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+         false},
+        {"volatile elements",
+         "const volatile unsigned int table[2] = {1U, 2U};",
+         "table[i & 1U]",
+         EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE,
+         EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+         false},
+        {"pointer elements",
+         "const char *const table[2] = {0, 0};",
+         "(unsigned int)(table[i & 1U] == 0)",
+         EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE,
+         EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+         false},
+        {"floating elements",
+         "const float table[2] = {1.0F, 2.0F};",
+         "(unsigned int)table[i & 1U]",
+         EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE,
+         EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+         false},
+        {"two declarators",
+         "const unsigned int table[1] = {1U}, other[1] = {2U};",
+         "table[0] + other[0] + i",
+         EVO_PROJECT_TRANSFORMATION_ERROR_NOT_APPLICABLE,
+         EVO_PROJECT_AST_AUTOMATIC_CONSTANT_TABLE,
+         false}};
+    size_t index;
+
+    for (index = 0U; index < sizeof(cases) / sizeof(cases[0]); index += 1U) {
+        char source[1024];
+        evo_project_recipe_target_t target = {0};
+        evo_project_transformation_ast_result_t result = {0};
+        evo_project_transformation_status_t status;
+        /* The edit target ends with the name, before any initializer text. */
+        char head[64];
+        const size_t head_size =
+            (size_t)(strstr(cases[index].declaration, "table") -
+                     cases[index].declaration) +
+            strlen("table");
+        const int head_written = evo_project_format(
+            head,
+            sizeof(head),
+            "%.*s",
+            (int)head_size,
+            cases[index].declaration);
+        const int written = evo_project_format(
+            source,
+            sizeof(source),
+            "enum { FOUR = 4 };\n"
+            "unsigned long lookup(unsigned int i)\n"
+            "{\n"
+            "    %s\n"
+            "    return %s;\n"
+            "}\n",
+            cases[index].declaration,
+            cases[index].use);
+
+        check(
+            written > 0 && (size_t)written < sizeof(source) &&
+                head_written > 0 && (size_t)head_written < sizeof(head) &&
+                write_text(source_path, source) &&
+                prepare_target(
+                    source,
+                    head,
+                    0U,
+                    "location-table",
+                    &target),
+            "constant table fixture prepared");
+        status = run_provider(
+            source, workspace, &target, identity, unit, context, &result);
+        check(status == cases[index].status, cases[index].name);
+        if (status == EVO_PROJECT_TRANSFORMATION_SUCCESS) {
+            check(result.form == cases[index].form, cases[index].name);
+            check(
+                result.alias_assumption_required == cases[index].address_escapes,
+                cases[index].name);
+        }
+        evo_project_clang_ast_context_destroy(context);
+        check(unlink(source_path) == 0, "constant table fixture removed");
+    }
+}
 #endif
 
 int main(void)
@@ -393,6 +538,7 @@ int main(void)
     exercise_source(workspace, after_source, true, &unit, &context);
     evo_project_clang_ast_context_destroy(&context);
     check(unlink(source_path) == 0, "remove after fixture");
+    exercise_constant_tables(workspace, source_path, &unit, &context);
     check(rmdir(workspace) == 0, "remove AST workspace");
 
     if (failures != 0) {

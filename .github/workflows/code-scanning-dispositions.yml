@@ -1,0 +1,72 @@
+name: Code scanning dispositions
+
+# Dismisses the alerts on main that docs/engineering/code-scanning-dispositions.toml
+# lists, with the reason and comment recorded there (EVO ADR-0049 Amendment 3).
+# Only a person starts it. Without "apply" it only prints what it would do.
+#
+# Merging a change to docs/engineering/code-scanning-approvals.toml into
+# dev-daily also starts it, for exactly the alerts named there (Amendment 4).
+# Then the owner needs neither the Security tab nor this form.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Dismiss the listed alerts (off prints the plan only)
+        required: true
+        default: false
+        type: boolean
+  push:
+    branches: [dev-daily]
+    paths: [docs/engineering/code-scanning-approvals.toml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-scanning-dispositions
+  cancel-in-progress: false
+
+jobs:
+  dispositions:
+    # The list on main is the reviewed one.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Dismiss the listed alerts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          set -euo pipefail
+          options=()
+          if [[ "$APPLY" == true ]]; then options+=(--apply); fi
+          python3 tools/ci_security/dispositions.py dismiss --repository "$GITHUB_REPOSITORY" "${options[@]}" | tee plan.txt
+          { echo '```'; cat plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  approved:
+    # A push to dev-daily is a merge that the owner made.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev-daily'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Dismiss the approved alerts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 tools/ci_security/dispositions.py dismiss --repository "$GITHUB_REPOSITORY" --approved --apply | tee plan.txt
+          { echo '```'; cat plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

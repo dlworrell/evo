@@ -128,6 +128,41 @@ def validate_versioned_identity(value: Any, name: str) -> tuple[str, int]:
     )
 
 
+def validate_parameter_schema(value: Any, wanted: tuple[str, str], name: str) -> None:
+    parameter = exact_keys(
+        value,
+        {
+            "identity",
+            "kind",
+            "required",
+            "minimum_integer",
+            "maximum_integer",
+            "choices",
+        },
+        f"{name} parameter",
+    )
+    require(
+        (parameter["identity"], parameter["kind"])
+        == wanted,
+        f"{name} parameter identity and kind",
+    )
+    require(parameter["required"] is True, f"{name} required parameter")
+    if parameter["kind"] == "choice":
+        require(
+            parameter["minimum_integer"] is None
+            and parameter["maximum_integer"] is None,
+            f"{name} choice bounds",
+        )
+        sorted_unique(parameter["choices"], f"{name} choices")
+    else:
+        require(
+            parameter["minimum_integer"] == 1
+            and parameter["maximum_integer"] == 63
+            and parameter["choices"] == [],
+            f"{name} integer bounds",
+        )
+
+
 def validate_catalogue(catalogue: dict[str, Any]) -> dict[str, dict[str, Any]]:
     exact_keys(
         catalogue,
@@ -149,7 +184,7 @@ def validate_catalogue(catalogue: dict[str, Any]) -> dict[str, dict[str, Any]]:
     require(catalogue["schema_version"] == 1, "catalogue schema version")
     require(
         validate_versioned_identity(catalogue["catalogue"], "catalogue identity")
-        == ("catalyst.evo.c.ast-transformations", 1),
+        == ("catalyst.evo.c.ast-transformations", 2),
         "catalogue versioned identity",
     )
     require(catalogue["ast_evidence_schema_version"] == 1, "AST schema version")
@@ -171,6 +206,11 @@ def validate_catalogue(catalogue: dict[str, Any]) -> dict[str, dict[str, Any]]:
             "parameter": ("operator", "choice"),
             "forms": ["assignment-binary", "assignment-compound"],
             "formatting": "canonical-c17-spaces-v1",
+        },
+        "catalyst.evo.c.constant-table-to-static": {
+            "parameter": None,
+            "forms": ["automatic-constant-table", "static-constant-table"],
+            "formatting": "preserve-declaration-spelling-v1",
         },
         "catalyst.evo.c.double-negation-condition": {
             "parameter": ("context", "choice"),
@@ -211,39 +251,13 @@ def validate_catalogue(catalogue: dict[str, Any]) -> dict[str, dict[str, Any]]:
         require(entry["dependencies"] == [] and entry["conflicts"] == [], f"{name} edges")
         sorted_unique(entry["preconditions"], f"{name} preconditions")
         parameters = entry["parameter_schemas"]
-        require(isinstance(parameters, list) and len(parameters) == 1, f"{name} parameter")
-        parameter = exact_keys(
-            parameters[0],
-            {
-                "identity",
-                "kind",
-                "required",
-                "minimum_integer",
-                "maximum_integer",
-                "choices",
-            },
+        wanted = expected[identity]["parameter"]
+        require(
+            isinstance(parameters, list) and len(parameters) == (wanted is not None),
             f"{name} parameter",
         )
-        require(
-            (parameter["identity"], parameter["kind"])
-            == expected[identity]["parameter"],
-            f"{name} parameter identity and kind",
-        )
-        require(parameter["required"] is True, f"{name} required parameter")
-        if parameter["kind"] == "choice":
-            require(
-                parameter["minimum_integer"] is None
-                and parameter["maximum_integer"] is None,
-                f"{name} choice bounds",
-            )
-            sorted_unique(parameter["choices"], f"{name} choices")
-        else:
-            require(
-                parameter["minimum_integer"] == 1
-                and parameter["maximum_integer"] == 63
-                and parameter["choices"] == [],
-                f"{name} integer bounds",
-            )
+        if wanted is not None:
+            validate_parameter_schema(parameters[0], wanted, name)
         capability = exact_keys(
             entry["capability"],
             {
@@ -297,6 +311,8 @@ def validate_application_fingerprint(application: dict[str, Any]) -> None:
         "unsigned-shift-power-of-two": 4,
         "double-negated-condition": 5,
         "scalar-condition": 6,
+        "automatic-constant-table": 7,
+        "static-constant-table": 8,
     }
     operator_values = {
         "none": 0,
@@ -445,7 +461,7 @@ def validate_application(
         fingerprint(application[field], field)
     require(
         validate_versioned_identity(application["catalogue"], "application catalogue")
-        == ("catalyst.evo.c.ast-transformations", 1),
+        == ("catalyst.evo.c.ast-transformations", 2),
         "application catalogue binding",
     )
     transformation = validate_versioned_identity(

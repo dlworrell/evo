@@ -210,6 +210,10 @@ def write_layout(evo: Path, rea: Path, destination: Path, pin: str) -> Path:
 def rea_command(args: list[str]) -> list[str]:
     if args and args[0] in FORBIDDEN_REA_COMMANDS:
         raise ValueError(f"rea {args[0]} changes agent configuration or installs; refused")
+    if args[:1] == ["mcp"] and args[1:2] in (["add"], ["remove"]):
+        raise ValueError(f"rea mcp {args[1]} changes agent configuration; refused")
+    if args[:1] == ["config"] and any(a.split("=", 1)[0] in ("--set", "--unset") for a in args[1:]):
+        raise ValueError("rea config --set and --unset change the user's REA settings; refused")
     return ["node", "scripts/rea.mjs", *args]
 
 

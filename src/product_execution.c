@@ -1,12 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "internal/product_cli.h"
-#include "internal/project_analysis.h"
-#include "internal/project_json.h"
-#include "internal/project_manifest.h"
+#include "internal/product_session.h"
 #include "internal/project_provider.h"
-#include "internal/project_provider_adapters.h"
-#include "internal/project_provider_clang.h"
 #include "internal/project_runtime.h"
 
 #include <errno.h>
@@ -52,7 +48,7 @@ static evo_project_ingest_limits_t evo_product_limits(void)
         .max_constraints = 128U,
         .max_command_args = 1024U,
         .max_command_bytes = 65536U,
-        .max_command_output_bytes = 4194304U,
+        .max_command_output_bytes = 67108864U,
         .max_evidence_bytes = EVO_PRODUCT_EVIDENCE_BYTES,
         .max_command_timeout_ms = UINT64_C(600000),
         .max_memory_bytes = UINT64_C(2147483648),
@@ -94,22 +90,20 @@ static char **evo_product_environment(const evo_project_manifest_t *manifest)
     return environment;
 }
 
-static int evo_product_compiler_version(const evo_project_manifest_t *manifest,
-                                        const char *workspace,
-                                        const volatile sig_atomic_t *interrupted,
-                                        char version[8192])
+evo_project_sandbox_status_t evo_product_session_run(
+    const evo_product_session_t *session, const char *workspace,
+    size_t argument_count, const char *const *arguments,
+    evo_project_sandbox_result_t *result)
 {
-    static const char *const arguments[] = {"clang", "--version"};
-    static const char *const environment[] = {"LANG=C", "LC_ALL=C"};
-    evo_project_sandbox_result_t result = {0};
+    const evo_project_manifest_t *manifest = &session->manifest;
     const evo_project_sandbox_command_t command = {
         .schema_version = EVO_PROJECT_SANDBOX_SCHEMA_VERSION,
         .workspace_path = workspace,
         .working_directory = ".",
-        .argument_count = 2U,
+        .argument_count = argument_count,
         .arguments = arguments,
-        .environment_count = 2U,
-        .environment = environment,
+        .environment_count = manifest->environment_count,
+        .environment = (const char *const *)session->environment,
         .limits = {
             .cpu_time_ms = manifest->budget.command_timeout_ms,
             .address_space_bytes = manifest->budget.max_memory_bytes,
@@ -119,14 +113,23 @@ static int evo_product_compiler_version(const evo_project_manifest_t *manifest,
             .wall_timeout_ms = manifest->budget.command_timeout_ms,
             .network_access = false,
         },
-        .cancel_requested = interrupted,
+        .cancel_requested = session->interrupted,
     };
-    const evo_project_sandbox_status_t status = evo_project_sandbox_run(&command, &result);
+    return evo_project_sandbox_run(&command, result);
+}
+
+static int evo_product_compiler_version(evo_product_session_t *session)
+{
+    static const char *const arguments[] = {"clang", "--version"};
+    char *version = session->compiler_version;
+    evo_project_sandbox_result_t result = {0};
+    const evo_project_sandbox_status_t status = evo_product_session_run(
+        session, session->stage->stage_path, 2U, arguments, &result);
     int exit_status = EVO_PROJECT_COMMAND_EXIT_CONFIGURATION;
 
     if (status == EVO_PROJECT_SANDBOX_ERROR_CLEANUP) {
         exit_status = EVO_PROJECT_COMMAND_EXIT_INTERNAL;
-    } else if (*interrupted != 0) {
+    } else if (*session->interrupted != 0) {
         exit_status = EVO_PROJECT_COMMAND_EXIT_INTERRUPTED;
     } else if (status == EVO_PROJECT_SANDBOX_ERROR_OUT_OF_MEMORY ||
                status == EVO_PROJECT_SANDBOX_ERROR_RESOURCE_LIMIT || result.resource_exhausted) {
@@ -136,7 +139,7 @@ static int evo_product_compiler_version(const evo_project_manifest_t *manifest,
         size_t length = 0U;
         bool valid = true;
         while (length < result.stdout_bytes && result.stdout_text[length] != '\n' && result.stdout_text[length] != '\r') {
-            if (length >= 8191U || (unsigned char)result.stdout_text[length] < 0x20U) {
+            if (length + 1U >= sizeof(session->compiler_version) || (unsigned char)result.stdout_text[length] < 0x20U) {
                 valid = false;
                 break;
             }
@@ -152,40 +155,34 @@ static int evo_product_compiler_version(const evo_project_manifest_t *manifest,
     return exit_status;
 }
 
-int evo_product_execute_analyze(const char *manifest_argument, const char *input_argument,
-                                evo_product_stage_t *stage,
-                                const volatile sig_atomic_t *interrupted,
-                                evo_product_summary_t *summary)
+int evo_product_session_open(const evo_product_session_request_t *request,
+                             evo_product_stage_t *stage,
+                             const volatile sig_atomic_t *interrupted,
+                             evo_product_session_t *session)
 {
     char manifest_path[EVO_PRODUCT_PATH_BYTES];
-    char input_path[EVO_PRODUCT_PATH_BYTES];
     char stable_manifest[EVO_PRODUCT_PATH_BYTES];
     char baseline_path[EVO_PRODUCT_PATH_BYTES];
     char analysis_path[EVO_PRODUCT_PATH_BYTES];
-    char compiler_version[8192];
-    char *text = NULL;
-    char **environment = NULL;
-    size_t text_size = 0U;
-    evo_project_manifest_t manifest = {0};
-    evo_project_baseline_t baseline = {0};
-    evo_project_analysis_t analysis = {0};
-    evo_project_clang_analysis_context_t clang_context = {0};
-    evo_project_sandbox_command_context_t runner = {.cancel_requested = interrupted};
+    evo_project_manifest_t *manifest = &session->manifest;
     const evo_project_ingest_limits_t limits = evo_product_limits();
     int exit_status = EVO_PROJECT_COMMAND_EXIT_CONFIGURATION;
-    int descriptor = evo_product_open_path(manifest_argument, false, manifest_path);
+    int descriptor = evo_product_open_path(request->manifest, false, manifest_path);
 
+    session->stage = stage;
+    session->interrupted = interrupted;
+    session->runner.cancel_requested = interrupted;
     if (descriptor < 0) {
         return evo_product_io_status();
     }
-    const bool read_ok = evo_product_read(descriptor, EVO_PRODUCT_MANIFEST_BYTES, &text, &text_size);
+    const bool read_ok = evo_product_read(descriptor, EVO_PRODUCT_MANIFEST_BYTES, &session->manifest_text, &session->manifest_size);
     const int read_error = errno;
     (void)close(descriptor);
     errno = read_error;
     if (!read_ok) {
         return evo_product_io_status();
     }
-    evo_project_status_t capture_status = evo_project_manifest_parse(text, text_size, &limits, &manifest);
+    evo_project_status_t capture_status = evo_project_manifest_parse(session->manifest_text, session->manifest_size, &limits, manifest);
     if (capture_status != EVO_PROJECT_SUCCESS) {
         (void)fprintf(stderr, "evo: manifest: %s\n", evo_project_status_name(capture_status));
         exit_status = capture_status == EVO_PROJECT_ERROR_OUT_OF_MEMORY || capture_status == EVO_PROJECT_ERROR_RESOURCE_LIMIT
@@ -193,46 +190,54 @@ int evo_product_execute_analyze(const char *manifest_argument, const char *input
                           : EVO_PROJECT_COMMAND_EXIT_CONFIGURATION;
         goto done;
     }
-    descriptor = evo_product_open_path(input_argument, true, input_path);
+    descriptor = evo_product_open_path(request->input, true, session->input_path);
     if (descriptor < 0) {
         goto done;
     }
     (void)close(descriptor);
-    if (evo_product_path_contains(input_path, stage->output_path) ||
-        evo_product_path_contains(stage->output_path, input_path) || manifest.target_count != 1U) {
+    if (evo_product_path_contains(session->input_path, stage->output_path) ||
+        evo_product_path_contains(stage->output_path, session->input_path) || manifest->target_count != 1U) {
         (void)fprintf(stderr, "evo: configuration: disjoint output and one declared target are required\n");
         goto done;
     }
-    for (size_t index = 0U; index < manifest.environment_count; index += 1U) {
-        if (strcmp(manifest.environment[index].name, "PATH") == 0) {
+    for (size_t index = 0U; index < manifest->environment_count; index += 1U) {
+        if (strcmp(manifest->environment[index].name, "PATH") == 0) {
             (void)fprintf(stderr, "evo: configuration: PATH is fixed by the standalone runtime profile\n");
             goto done;
         }
     }
-    evo_project_command_request_t request = {
+    evo_project_command_request_t command = {
         .schema_version = EVO_PROJECT_COMMAND_SCHEMA_VERSION,
-        .operation = EVO_PROJECT_COMMAND_ANALYZE,
+        .operation = request->operation,
         .manifest_path = manifest_path,
-        .manifest = &manifest,
-        .input_path = input_path,
+        .manifest = manifest,
+        .input_path = session->input_path,
         .output_path = stage->output_path,
+        .evidence_path = request->evidence_path,
+        .checkpoint_path = request->checkpoint,
+        .resume = request->resume,
         .provider_policy_identity = EVO_PROJECT_COMMAND_PROVIDER_POLICY_ID,
+        /* Replay reconstructs every identity from the sealed bundle, and the
+         * manifest declares each external input before any provider runs. */
+        .replay_identity_complete = request->operation == EVO_PROJECT_COMMAND_REPLAY,
+        .external_inputs_declared = request->operation == EVO_PROJECT_COMMAND_REPLAY,
     };
     for (size_t index = 0U; index < EVO_PROJECT_COMMAND_PROVIDER_COUNT; index += 1U) {
-        if (index != EVO_PROJECT_COMMAND_PROVIDER_ANALYSIS && index != EVO_PROJECT_COMMAND_PROVIDER_EXECUTION) {
+        if (request->operation == EVO_PROJECT_COMMAND_ANALYZE &&
+            index != EVO_PROJECT_COMMAND_PROVIDER_ANALYSIS && index != EVO_PROJECT_COMMAND_PROVIDER_EXECUTION) {
             continue;
         }
         const evo_project_command_provider_requirement_t *requirement =
             evo_project_command_provider_requirement((evo_project_command_provider_slot_t)index);
         const evo_project_provider_record_t *provider = evo_project_provider_find(requirement->identity);
-        if (*interrupted != 0) {
+        if (*session->interrupted != 0) {
             exit_status = EVO_PROJECT_COMMAND_EXIT_INTERRUPTED;
             goto done;
         }
         if (provider == NULL) {
             goto done;
         }
-        request.providers[index] = (evo_project_command_provider_selection_t){
+        command.providers[index] = (evo_project_command_provider_selection_t){
             .identity = provider->identity,
             .implementation_version = provider->implementation_version,
             .capabilities = provider->capabilities,
@@ -240,12 +245,12 @@ int evo_product_execute_analyze(const char *manifest_argument, const char *input
         };
     }
     evo_project_command_plan_t plan = {0};
-    const evo_project_command_status_t planned = evo_project_command_plan_build(&request, &plan);
+    const evo_project_command_status_t planned = evo_project_command_plan_build(&command, &plan);
     if (planned != EVO_PROJECT_COMMAND_SUCCESS || !plan.execution_permitted) {
         (void)fprintf(stderr, "evo: preflight: %s (requires working Clang and Bubblewrap isolation)\n", evo_project_command_status_name(planned));
         goto done;
     }
-    if (*interrupted != 0) {
+    if (*session->interrupted != 0) {
         exit_status = EVO_PROJECT_COMMAND_EXIT_INTERRUPTED;
         goto done;
     }
@@ -253,14 +258,14 @@ int evo_product_execute_analyze(const char *manifest_argument, const char *input
         exit_status = evo_product_io_status();
         goto done;
     }
-    environment = evo_product_environment(&manifest);
-    if (environment == NULL) {
+    session->environment = evo_product_environment(manifest);
+    if (session->environment == NULL) {
         exit_status = EVO_PROJECT_COMMAND_EXIT_RESOURCE;
         goto done;
     }
-    runner.environment_count = manifest.environment_count;
-    runner.environment = (const char *const *)environment;
-    if (!evo_product_write(stage->directory_fd, "manifest.json", text, text_size)) {
+    session->runner.environment_count = manifest->environment_count;
+    session->runner.environment = (const char *const *)session->environment;
+    if (!evo_product_write(stage->directory_fd, "manifest.json", session->manifest_text, session->manifest_size)) {
         exit_status = EVO_PROJECT_COMMAND_EXIT_INTERNAL;
         goto done;
     }
@@ -272,34 +277,34 @@ int evo_product_execute_analyze(const char *manifest_argument, const char *input
         exit_status = EVO_PROJECT_COMMAND_EXIT_RESOURCE;
         goto done;
     }
-    exit_status = evo_product_compiler_version(&manifest, stage->stage_path, interrupted, compiler_version);
+    exit_status = evo_product_compiler_version(session);
     if (exit_status != EVO_PROJECT_COMMAND_EXIT_SUCCESS) {
         (void)fprintf(stderr, "evo: compiler preflight requires sandboxed Clang 18 within the manifest budget\n");
         goto done;
     }
     const evo_project_capture_config_t capture = {
         .manifest_path = stable_manifest,
-        .authorized_project_root = input_path,
+        .authorized_project_root = session->input_path,
         .output_path = baseline_path,
         .execution_provider_identity = EVO_PROJECT_PROVIDER_LINUX_BWRAP_ID,
         .limits = limits,
         .command_runner = evo_project_sandbox_command_runner,
-        .command_runner_context = &runner,
+        .command_runner_context = &session->runner,
     };
-    capture_status = evo_project_capture_baseline(&capture, &baseline);
-    if (runner.cleanup_failed) {
+    capture_status = evo_project_capture_baseline(&capture, &session->baseline);
+    if (session->runner.cleanup_failed) {
         exit_status = EVO_PROJECT_COMMAND_EXIT_INTERNAL;
         goto done;
     }
-    if (*interrupted != 0 || runner.interrupted) {
+    if (*session->interrupted != 0 || session->runner.interrupted) {
         exit_status = EVO_PROJECT_COMMAND_EXIT_INTERRUPTED;
         goto done;
     }
-    if (runner.resource_exhausted || capture_status == EVO_PROJECT_ERROR_RESOURCE_LIMIT || capture_status == EVO_PROJECT_ERROR_OUT_OF_MEMORY) {
+    if (session->runner.resource_exhausted || capture_status == EVO_PROJECT_ERROR_RESOURCE_LIMIT || capture_status == EVO_PROJECT_ERROR_OUT_OF_MEMORY) {
         (void)fprintf(stderr, "evo: capture: %s; command stage %u; sandbox %s / %s\n",
-                      evo_project_status_name(capture_status), (unsigned int)runner.last_stage,
-                      evo_project_sandbox_status_name(runner.last_status),
-                      evo_project_sandbox_resource_name(runner.exhausted_resource));
+                      evo_project_status_name(capture_status), (unsigned int)session->runner.last_stage,
+                      evo_project_sandbox_status_name(session->runner.last_status),
+                      evo_project_sandbox_resource_name(session->runner.exhausted_resource));
         exit_status = EVO_PROJECT_COMMAND_EXIT_RESOURCE;
         goto done;
     }
@@ -308,20 +313,20 @@ int evo_product_execute_analyze(const char *manifest_argument, const char *input
         exit_status = EVO_PROJECT_COMMAND_EXIT_INGESTION;
         goto done;
     }
-    if (baseline.state != EVO_PROJECT_BASELINE_ELIGIBLE) {
-        exit_status = baseline.state == EVO_PROJECT_BASELINE_BUILD_FAILED         ? EVO_PROJECT_COMMAND_EXIT_BASELINE_BUILD
-                      : baseline.state == EVO_PROJECT_BASELINE_CORRECTNESS_FAILED ? EVO_PROJECT_COMMAND_EXIT_CORRECTNESS
-                                                                                  : EVO_PROJECT_COMMAND_EXIT_BENCHMARK_INELIGIBLE;
+    if (session->baseline.state != EVO_PROJECT_BASELINE_ELIGIBLE) {
+        exit_status = session->baseline.state == EVO_PROJECT_BASELINE_BUILD_FAILED         ? EVO_PROJECT_COMMAND_EXIT_BASELINE_BUILD
+                      : session->baseline.state == EVO_PROJECT_BASELINE_CORRECTNESS_FAILED ? EVO_PROJECT_COMMAND_EXIT_CORRECTNESS
+                                                                                           : EVO_PROJECT_COMMAND_EXIT_BENCHMARK_INELIGIBLE;
         goto done;
     }
     const evo_project_analysis_config_t config = {
-        .baseline = &baseline,
+        .baseline = &session->baseline,
         .output_path = analysis_path,
         .provider_identity = EVO_PROJECT_PROVIDER_CLANG_ANALYSIS_ID,
-        .clang_identity = compiler_version,
-        .llvm_identity = compiler_version,
-        .target_identity = manifest.targets[0],
-        .flags_identity = baseline.normalized_build_fingerprint,
+        .clang_identity = session->compiler_version,
+        .llvm_identity = session->compiler_version,
+        .target_identity = manifest->targets[0],
+        .flags_identity = session->baseline.normalized_build_fingerprint,
         .runtime_profile_state = EVO_PROJECT_RUNTIME_NOT_CONFIGURED,
         .limits = {
             .max_string_bytes = 8192U,
@@ -338,15 +343,15 @@ int evo_product_execute_analyze(const char *manifest_argument, const char *input
             .max_evidence_bytes = EVO_PRODUCT_EVIDENCE_BYTES,
         },
         .provider = evo_project_clang_analysis_provider,
-        .provider_context = &clang_context,
+        .provider_context = &session->clang,
         .cancel_requested = interrupted,
     };
-    const evo_project_analysis_status_t analyzed = evo_project_analyze(&config, &analysis);
+    const evo_project_analysis_status_t analyzed = evo_project_analyze(&config, &session->analysis);
     if (analyzed == EVO_PROJECT_ANALYSIS_ERROR_CLEANUP) {
         exit_status = EVO_PROJECT_COMMAND_EXIT_INTERNAL;
         goto done;
     }
-    if (*interrupted != 0) {
+    if (*session->interrupted != 0) {
         exit_status = EVO_PROJECT_COMMAND_EXIT_INTERRUPTED;
         goto done;
     }
@@ -357,24 +362,54 @@ int evo_product_execute_analyze(const char *manifest_argument, const char *input
                           : EVO_PROJECT_COMMAND_EXIT_ANALYSIS;
         goto done;
     }
-    if (evo_project_format(summary->baseline, sizeof(summary->baseline), "%s", baseline.baseline_fingerprint) < 0 ||
-        evo_project_format(summary->analysis, sizeof(summary->analysis), "%s", analysis.analysis_fingerprint) < 0) {
-        exit_status = EVO_PROJECT_COMMAND_EXIT_INTERNAL;
-        goto done;
-    }
-    summary->files = (uint64_t)baseline.file_count;
-    summary->bytes = baseline.total_file_bytes;
-    summary->units = (uint64_t)baseline.compilation_unit_count;
-    summary->declarations = (uint64_t)analysis.declaration_count;
     exit_status = EVO_PROJECT_COMMAND_EXIT_SUCCESS;
 
 done:
-    evo_project_clang_analysis_context_destroy(&clang_context);
-    evo_project_analysis_destroy(&analysis);
-    evo_project_baseline_destroy(&baseline);
-    evo_product_environment_destroy(environment, environment == NULL ? 0U : manifest.environment_count);
-    evo_project_manifest_destroy(&manifest);
-    evo_project_release(text);
+    return exit_status;
+}
+
+void evo_product_session_close(evo_product_session_t *session)
+{
+    evo_project_clang_analysis_context_destroy(&session->clang);
+    evo_project_analysis_destroy(&session->analysis);
+    evo_project_baseline_destroy(&session->baseline);
+    evo_product_environment_destroy(session->environment,
+                                    session->environment == NULL ? 0U : session->manifest.environment_count);
+    session->environment = NULL;
+    evo_project_manifest_destroy(&session->manifest);
+    evo_project_release(session->manifest_text);
+    session->manifest_text = NULL;
+}
+
+int evo_product_execute_analyze(const char *manifest, const char *input,
+                                evo_product_stage_t *stage,
+                                const volatile sig_atomic_t *interrupted,
+                                evo_product_summary_t *summary)
+{
+    const evo_product_session_request_t request = {
+        .operation = EVO_PROJECT_COMMAND_ANALYZE,
+        .manifest = manifest,
+        .input = input,
+    };
+    evo_product_session_t *session = evo_project_allocate_zeroed(1U, sizeof(*session));
+    int exit_status;
+
+    if (session == NULL) {
+        return EVO_PROJECT_COMMAND_EXIT_RESOURCE;
+    }
+    exit_status = evo_product_session_open(&request, stage, interrupted, session);
+    if (exit_status == EVO_PROJECT_COMMAND_EXIT_SUCCESS) {
+        if (evo_project_format(summary->baseline, sizeof(summary->baseline), "%s", session->baseline.baseline_fingerprint) < 0 ||
+            evo_project_format(summary->analysis, sizeof(summary->analysis), "%s", session->analysis.analysis_fingerprint) < 0) {
+            exit_status = EVO_PROJECT_COMMAND_EXIT_INTERNAL;
+        }
+        summary->files = (uint64_t)session->baseline.file_count;
+        summary->bytes = session->baseline.total_file_bytes;
+        summary->units = (uint64_t)session->baseline.compilation_unit_count;
+        summary->declarations = (uint64_t)session->analysis.declaration_count;
+    }
+    evo_product_session_close(session);
+    evo_project_release(session);
     return exit_status;
 }
 
@@ -390,8 +425,19 @@ static int evo_product_summary_format(char *output, size_t capacity, const evo_p
                               summary->baseline, summary->analysis, summary->files, summary->bytes, summary->units, summary->declarations);
 }
 
+void evo_product_summary_destroy(evo_product_summary_t *summary)
+{
+    evo_project_release(summary->projection);
+    evo_project_release(summary->report);
+    summary->projection = NULL;
+    summary->report = NULL;
+}
+
 bool evo_product_summary_print(const evo_product_summary_t *summary)
 {
+    if (summary->projection != NULL) {
+        return fputs(summary->projection, stdout) >= 0 && fflush(stdout) == 0;
+    }
     char output[1024];
     const int written = evo_product_summary_format(output, sizeof(output), summary);
     return written > 0 && (size_t)written < sizeof(output) && fputs(output, stdout) >= 0 && fflush(stdout) == 0;
@@ -399,6 +445,10 @@ bool evo_product_summary_print(const evo_product_summary_t *summary)
 
 bool evo_product_summary_write(int directory_fd, const evo_product_summary_t *summary)
 {
+    if (summary->projection != NULL && summary->report != NULL) {
+        return evo_product_write(directory_fd, "summary.json", summary->projection, strlen(summary->projection)) &&
+               evo_product_write(directory_fd, "report.md", summary->report, strlen(summary->report));
+    }
     char output[2048];
     int written = evo_product_summary_format(output, sizeof(output), summary);
     if (written <= 0 || (size_t)written >= sizeof(output) ||

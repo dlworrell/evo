@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { numberedUuid as ID } from "../../../tests/fixtures/numberedUuid.js";
 import type { JsonValue } from "../jsonValue.js";
 import type { JsonObject } from "./environmentStateRules.js";
 import {
@@ -13,6 +14,7 @@ import {
   type CreateEvidence,
 } from "./environmentStateWriteExplain.js";
 import type { UpdateEvidence } from "./environmentStateWriteChanges.js";
+import { writtenResponse } from "./environmentStateWriteApply.js";
 import {
   callRenewal,
   unexplainedRenewals,
@@ -72,6 +74,23 @@ const updated = (
   others: [],
   ...context,
 });
+
+const countedBody = (
+  body: JsonObject,
+  reads: { count: number; readonly budget: number },
+): JsonObject => {
+  const wrap = (value: JsonValue): JsonValue =>
+    typeof value === "object" && value !== null
+      ? (new Proxy(value, {
+          get(target, key, receiver) {
+            if (typeof key === "string" && ++reads.count > reads.budget)
+              throw new Error("Request body read budget exceeded");
+            return wrap(Reflect.get(target, key, receiver) as JsonValue);
+          },
+        }) as JsonValue)
+      : value;
+  return wrap(body) as JsonObject;
+};
 
 const ruleFor = (
   rules: readonly FieldRule[],
@@ -294,7 +313,6 @@ it("accepts a create member stored under another name, and rebuilds text that em
     rule: "template",
     from: "code",
   });
-  // A member copied only in part (one value nested inside it) is still stored differently.
   expect(result.body).toMatchObject({
     accepted: ["handle", "name"],
     fixed: [{ member: "meta", sent: { label: "Lighthouse rota" } }],
@@ -329,7 +347,6 @@ it("explains an update that puts a fresh UUID in a sent or kept field as unique,
     fixed: [],
   });
   expect(result.unexplained).toEqual([]);
-  // A UUID another entity holds is a reference the update moved, not one it generated.
   const held = explainUpdate(
     updated(before, after, body, {
       others: [{ id: "7", versionId: FRESH[0], revisionId: FRESH[1] }],
@@ -503,6 +520,35 @@ it.each<[string, string[]]>([
 );
 
 type Shaped = [WriteResponse["shape"], string | null];
+
+it.each([false, true])(
+  "keeps response entity selection distinct from repeated envelope metadata, ambiguous=%s",
+  (ambiguous) => {
+    const recorded = {
+      request_id: "42",
+      data: { id: "42", title: "Captured title" },
+      ...(ambiguous ? { other: { id: "42", title: "Another entity" } } : {}),
+    };
+    const shape = responseShapeOf(3, recorded, false, {
+      idField: "id",
+      id: "42",
+    });
+    expect(
+      writtenResponse(shape, recorded, {
+        id: "43",
+        fields: { id: "43", title: "Authored title" },
+      }),
+    ).toEqual({
+      ok: true,
+      value: ambiguous
+        ? recorded
+        : {
+            request_id: "42",
+            data: { id: "43", title: "Authored title" },
+          },
+    });
+  },
+);
 
 it.each<[string, JsonValue | undefined, boolean, Shaped]>([
   ["no body", undefined, true, ["empty", null]],
@@ -892,69 +938,61 @@ it.each<[string, string, boolean]>([
   expect(prefixRelated(right, left)).toBe(related);
 });
 
-it(
-  "explains many copied and slugged fields of a wide body without searching it again for each",
-  { timeout: 5_000 },
-  () => {
-    const n = 8_000;
-    const value = (index: number) => `value-${String(index).padStart(6, "0")}`;
-    const nested = Object.fromEntries(
-      Array.from({ length: n }, (_, index) => [
-        `g${String(index)}`,
-        { s: value(index) },
-      ]),
-    );
-    const copies = Object.fromEntries(
-      Array.from({ length: n }, (_, index) => [
-        `c${String(index)}`,
-        value(index),
-      ]),
-    );
-    const copied = explainCreate(created({ id: 1, ...copies }, nested));
-    expect(ruleFor(copied.rules, `c${String(n - 1)}`)).toEqual({
-      field: `c${String(n - 1)}`,
-      rule: "copy",
-      from: `/g${String(n - 1)}/s`,
-    });
-    // Strings no member slugs to, in a body of many members, each tried as a slug.
-    const flat = Object.fromEntries(
-      Array.from({ length: n }, (_, index) => [
-        `m${String(index)}`,
-        `Member ${String(index)}`,
-      ]),
-    );
-    const others = Object.fromEntries(
-      Array.from({ length: n }, (_, index) => [
-        `o${String(index)}`,
-        `x${String(index)}`,
-      ]),
-    );
-    const slugged = explainCreate(
-      created({ id: 1, ...others, s: "member-7" }, flat),
-    );
-    expect(ruleFor(slugged.rules, "s")).toEqual({
-      field: "s",
-      rule: "slug",
-      from: "m7",
-    });
-  },
-);
+it("explains many copied and slugged fields of a wide body without searching it again for each", () => {
+  const n = 128;
+  const value = (index: number) => `value-${String(index).padStart(6, "0")}`;
+  const nested = Object.fromEntries(
+    Array.from({ length: n }, (_, index) => [
+      `g${String(index)}`,
+      { s: value(index) },
+    ]),
+  );
+  const copies = Object.fromEntries(
+    Array.from({ length: n }, (_, index) => [
+      `c${String(index)}`,
+      value(index),
+    ]),
+  );
+  const reads = { count: 0, budget: 16 * n };
+  const copied = explainCreate(
+    created({ id: 1, ...copies }, countedBody(nested, reads)),
+  );
+  expect(ruleFor(copied.rules, `c${String(n - 1)}`)).toEqual({
+    field: `c${String(n - 1)}`,
+    rule: "copy",
+    from: `/g${String(n - 1)}/s`,
+  });
+  const flat = Object.fromEntries(
+    Array.from({ length: n }, (_, index) => [
+      `m${String(index)}`,
+      `Member ${String(index)}`,
+    ]),
+  );
+  const others = Object.fromEntries(
+    Array.from({ length: n }, (_, index) => [
+      `o${String(index)}`,
+      `x${String(index)}`,
+    ]),
+  );
+  reads.count = 0;
+  const slugged = explainCreate(
+    created({ id: 1, ...others, s: "member-7" }, countedBody(flat, reads)),
+  );
+  expect(ruleFor(slugged.rules, "s")).toEqual({
+    field: "s",
+    rule: "slug",
+    from: "m7",
+  });
+});
 
-it(
-  "searches a wide request body for a copied value in linear time",
-  { timeout: 5_000 },
-  () => {
-    // Shifting each value off the queue made one fruitless search over 500,000 zeros take about a minute.
-    const wide = Array.from({ length: 500_000 }, () => 0);
-    const result = explainCreate(
-      created({ id: 1, note: "not anywhere in the body" }, { items: wide }),
-    );
-    expect(ruleFor(result.rules, "note")).toBeUndefined();
-  },
-);
+it("searches a wide request body for a copied value in linear time", () => {
+  const wide = Array.from({ length: 1_000_000 }, () => 0);
+  const result = explainCreate(
+    created({ id: 1, note: "not anywhere in the body" }, { items: wide }),
+  );
+  expect(ruleFor(result.rules, "note")).toBeUndefined();
+});
 
-const ID = (n: number): string =>
-  `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const steps = (...ids: number[]): JsonValue =>
   ids.map((id, index) => ({ id: ID(id), text: `Step ${String(index)}` }));
 
@@ -967,7 +1005,6 @@ it("finds the UUIDs a value renewed when nothing else in it changed", () => {
     pointers: ["/*/id"],
   });
   expect(renewedUuids(steps(1, 2), steps(1, 2))).toBeUndefined();
-  // Another text, another length, a UUID moved to another row, one UUID renewed twice.
   expect(
     renewedUuids(steps(1), [{ id: ID(3), text: "Step one" }]),
   ).toBeUndefined();
@@ -986,7 +1023,6 @@ it("renews no UUID kept elsewhere, moved from elsewhere or kept at a pointer it 
   expect(renewedUuids([ID(1), ID(1)], [ID(2), ID(1)])).toBeUndefined();
   expect(renewedUuids([ID(1), ID(2)], [ID(3), ID(2)])).toBeUndefined();
   expect(renewedUuids([ID(1), ID(2)], [ID(3), ID(3)])).toBeUndefined();
-  // A reference kept beside renewed ids stays outside the renewal.
   expect(
     renewedUuids(
       [{ id: ID(1), author: ID(9) }],
@@ -1078,7 +1114,6 @@ it("explains a sent UUID stored in another letter case as stored otherwise, not 
   expect(result.body.accepted).toEqual([]);
 });
 
-/** A UUID of one repeated hex letter, so its letter case shows. */
 const LETTERED = (letter: string): string =>
   `${letter.repeat(8)}-${letter.repeat(4)}-4${letter.repeat(3)}-a${letter.repeat(3)}-${letter.repeat(12)}`;
 
@@ -1090,7 +1125,6 @@ it("generates no UUID into a field that holds one the call sent in another membe
       { sourceId: ID(3) },
     ),
   );
-  // The field follows the sent member, so serving keeps the two linked.
   expect(ruleFor(result.rules, "aliasId")).toEqual({
     field: "aliasId",
     rule: "slug",
@@ -1304,3 +1338,17 @@ it("trims a created clock's fraction, and its sibling clock's, when held entitie
     format: trimmed,
   });
 });
+
+it.each([
+  ["2024-02-29", "2024-02-29T00:00:00Z", false],
+  ["2024-02-30", "2024-03-01T00:00:00Z", true],
+  ["2023-02-29", "2023-03-01T00:00:00Z", true],
+])(
+  "only pins the date-only member %s when it denotes a real date",
+  (dateEnd, dateEndUtc, editable) => {
+    const { body } = explainCreate(
+      created({ id: "42", dateEnd, dateEndUtc }, { dateEnd }),
+    );
+    expect(body.accepted.includes("dateEnd")).toBe(editable);
+  },
+);

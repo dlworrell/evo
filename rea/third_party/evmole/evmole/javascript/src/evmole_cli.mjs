@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
-import { readFile, stat } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
 
 import {
+  AGENT_SCHEMA_VERSION,
   AgentApiError,
   EVMOLE_VERSION,
   MAX_BYTECODE_BYTES,
@@ -112,8 +113,10 @@ async function acquireBytecode(options) {
     return options.bytecode.trim();
   }
   if (options.file !== undefined) {
+    let handle;
     try {
-      const file = await stat(options.file);
+      handle = await open(options.file, "r");
+      const file = await handle.stat();
       if (file.size > MAX_INPUT_CHARACTERS) {
         throw new AgentApiError(
           "BYTECODE_TOO_LARGE",
@@ -121,12 +124,14 @@ async function acquireBytecode(options) {
           { inputBytes: file.size, maximumByteLength: MAX_BYTECODE_BYTES },
         );
       }
-      return (await readFile(options.file, "utf8")).trim();
+      return (await handle.readFile("utf8")).trim();
     } catch (error) {
       if (error instanceof AgentApiError) throw error;
       throw new CliUsageError("The bytecode file could not be read.", {
         file: options.file,
       });
+    } finally {
+      await handle?.close();
     }
   }
   const stdin = process.stdin.isTTY ? "" : await readStdin();
@@ -171,11 +176,11 @@ async function loadSchemas() {
   const names = ["request", "response", "error"];
   const entries = await Promise.all(
     names.map(async (name) => {
-      const url = new URL(`./schemas/${name}-v1.schema.json`, import.meta.url);
+      const url = new URL(`./schemas/${name}-v${AGENT_SCHEMA_VERSION}.schema.json`, import.meta.url);
       return [name, JSON.parse(await readFile(url, "utf8"))];
     }),
   );
-  return { schemaVersion: 1, ...Object.fromEntries(entries) };
+  return { schemaVersion: AGENT_SCHEMA_VERSION, ...Object.fromEntries(entries) };
 }
 
 function exitCodeFor(error) {
@@ -199,7 +204,7 @@ function helpText() {
 
 Commands:
   analyze     Analyze deployed EVM runtime bytecode as JSON
-  schema      Print the version 1 request, response, and error schemas
+  schema      Print the version ${AGENT_SCHEMA_VERSION} request, response, and error schemas
 
 Options:
   -h, --help      Show help

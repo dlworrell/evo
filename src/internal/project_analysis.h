@@ -143,6 +143,14 @@ typedef struct evo_project_data_flow_record {
     evo_project_data_flow_kind_t kind;
 } evo_project_data_flow_record_t;
 
+/*
+ * Pass name of EVO's own structural eligibility records. The message names one
+ * catalogue entry and its parameter hints: "identity@version[ name=value]*".
+ * These are not compiler remarks, and never authorize an edit by themselves.
+ */
+#define EVO_PROJECT_ELIGIBILITY_PASS_NAME \
+    "catalyst.evo.transformation-eligibility.v1"
+
 typedef struct evo_project_optimization_record {
     const char *identity;
     const char *pass_name;

@@ -145,7 +145,7 @@ and EVO-HRA-009 retain this issue-specific assessment.
 
 The implemented 0.37.0 transformation catalogue also introduces no
 accelerator. Three stable static capability records and direct dispatch are
-exact authority. Each application retains one complete half-open source range
+exact authority; catalogue version 2 adds a fourth record on the same terms. Each application retains one complete half-open source range
 and exact replacement or an explicit no-change result. Complete registry and
 application JSON plus derived Markdown expose every transformation, provider,
 AST fact, semantic assumption, validation obligation, and rejection policy.
@@ -370,16 +370,18 @@ Human-Readable Abstraction contract.
 
 ### Implemented AST-aware catalogue boundary
 
-The implemented 0.37.0 catalogue identity is
-`catalyst.evo.c.ast-transformations`, version 1. It contains exactly three
-versioned operations:
+The catalogue identity is `catalyst.evo.c.ast-transformations`. Version 1 was
+implemented in 0.37.0; version 2 adds the last operation below. It contains
+exactly four versioned operations:
 
 - plain nonvolatile same-declaration assignment to compound assignment for a
   selected arithmetic or bitwise operator;
 - removal of double negation from a scalar controlling expression in a
-  selected C statement context; and
+  selected C statement context;
 - unsigned multiplication by a verified decimal power-of-two constant to a
-  type-preserving bounded left shift.
+  type-preserving bounded left shift; and
+- static storage for a function-local constant table whose address never leaves
+  the function (ADR-0050).
 
 Each catalogue capability declares required typed parameters, supported
 normalized AST forms, deterministic formatting, idempotence, semantic
@@ -568,6 +570,9 @@ bundle contains at least:
 - known limitations and search/claim boundary;
 - checksums and schema versions; and
 - replay instructions and required external dependencies.
+
+`evo evolve` writes this bundle as `catalyst.evo.evidence-bundle.v1`; ADR-0050
+defines its layout, seal and acceptance policy.
 
 Canonical machine-readable evidence is authoritative for verification and
 replay. Human-readable reports derive from it and must satisfy the audit-

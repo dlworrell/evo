@@ -1,0 +1,48 @@
+# Alerts whose dismissal the owner approves by merging this file into dev-daily
+# (EVO ADR-0049 Amendment 4). The push that carries a change to this file
+# dismisses exactly these alerts, with the reason and comment that
+# code-scanning-dispositions.toml records for the same path and rule.
+schema = "evo.code-scanning-approvals.v1"
+
+# The release that the alerts block: https://github.com/dlworrell/evo/pull/295
+ref = "refs/pull/295/merge"
+
+[[alert]]
+path = "rea/scripts/verify-real-ghidra-decompile-timeout.mjs"
+rule = "js/clear-text-logging"
+
+[[alert]]
+path = "rea/src/application/ClientRegistrationIdentity.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/src/application/InstalledReaPackage.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/src/application/McpClientRegistration.formats.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/src/application/Uninstall.ts"
+rule = "js/user-controlled-bypass"
+
+[[alert]]
+path = "rea/src/application/environment/environmentCompare.ts"
+rule = "js/unvalidated-dynamic-method-call"
+
+[[alert]]
+path = "rea/src/application/ntfs/NtfsJournalPaging.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/src/artifacts/HexRecordArtifactReader.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/src/domain/analysisErrorPresentation.ts"
+rule = "js/user-controlled-bypass"
+
+[[alert]]
+path = "rea/tests/fixtures/idaVerifierCleanup.mjs"
+rule = "js/clear-text-logging"

@@ -5,9 +5,9 @@
       "args": [
         "${CLAUDE_PLUGIN_ROOT}/scripts/Launcher.java",
         "${CLAUDE_PLUGIN_DATA}",
-        "0.7.0",
-        "https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.7.0/jadx-headless-mcp-0.7.0-all.jar",
-        "18438a640d0c98a5afcb93e4a9f47c1491e38173a8d6841f1615886d5433ec07"
+        "0.8.0",
+        "https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.8.0/jadx-headless-mcp-0.8.0-all.jar",
+        "4b9a01c23845c123c217840182d2b5f2c26a7ca20dec3d08810b310fc80a2372"
       ]
     }
   }

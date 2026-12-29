@@ -161,6 +161,7 @@ libevo_project_foundation_la_SOURCES = \
 	src/project_transformation.c \
 	src/project_candidate_runtime.c \
 	src/project_candidate_model.c \
+	src/project_candidate_patch.c \
 	src/project_candidate.c \
 	src/project_assurance_model.c \
 	src/project_assurance_runtime.c \
@@ -180,7 +181,11 @@ libevo_project_foundation_la_SOURCES = \
 	src/product_cli.c \
 	src/product_paths.c \
 	src/product_execution.c \
-	src/product_report.c
+	src/product_report.c \
+	src/product_bundle.c \
+	src/product_evaluation.c \
+	src/product_evidence.c \
+	src/product_evolution.c
 libevo_project_foundation_la_CPPFLAGS = $(AM_CPPFLAGS) \
 	-DEVO_PRODUCT_VERSION=\"$(EVO_PRODUCT_VERSION)\"
 libevo_project_foundation_la_LIBADD = libcatalyst_evo.la -lm
@@ -190,10 +195,16 @@ evo_SOURCES = src/product_main.c
 evo_LDADD = libevo_project_foundation.la
 evo_LDFLAGS = -static-libtool-libs
 
-noinst_HEADERS += src/internal/product_cli.h
+noinst_HEADERS += \
+	src/internal/product_bundle.h \
+	src/internal/product_cli.h \
+	src/internal/product_evaluation.h \
+	src/internal/product_evidence.h \
+	src/internal/product_session.h
 
 check_PROGRAMS = \
 	tests/evo_smoke_test \
+	tests/evo_core_abi_test \
 	tests/evo_lifecycle_test \
 	tests/evo_population_storage_test \
 	tests/evo_population_recycling_test \
@@ -251,6 +262,9 @@ tests_evo_product_cli_test_LDADD = libevo_project_foundation.la
 
 tests_evo_smoke_test_SOURCES = tests/smoke_test.c
 tests_evo_smoke_test_LDADD = libcatalyst_evo.la -lm
+
+tests_evo_core_abi_test_SOURCES = tests/core_abi_test.c
+tests_evo_core_abi_test_LDADD = libcatalyst_evo.la -lm
 
 tests_evo_lifecycle_test_SOURCES = tests/evo_lifecycle_test.c
 tests_evo_lifecycle_test_LDADD = libcatalyst_evo.la -lm
@@ -575,16 +589,22 @@ EXTRA_DIST = \
 	docs/engineering/reports/EVO-HRA-013-candidate-performance-fitness-audit.md \
 	docs/adr/ADR-0045-product-command-contract.md \
 	docs/adr/ADR-0047-standalone-cli-development-boundary.md \
+	docs/adr/ADR-0050-installed-evolution-and-evidence-bundle.md \
 	docs/guides/standalone-cli.md \
 	docs/specs/EVO-002A-product-command-provider-addendum.md \
 	docs/specs/EVO-003-product-command-contract.md \
 	docs/engineering/reports/EVO-HRA-016-product-command-audit.md \
+	docs/schemas/evo-evaluation-journal-v1.schema.json \
+	docs/schemas/evo-evidence-bundle-v1.schema.json \
+	docs/schemas/evo-evolution-summary-v1.schema.json \
+	docs/schemas/evo-replay-evidence-v1.schema.json \
 	docs/schemas/evo-command-analyze-v1.schema.json \
 	docs/schemas/evo-command-evolve-v1.schema.json \
 	docs/schemas/evo-command-replay-v1.schema.json \
 	docs/schemas/evo-command-report-v1.schema.json \
 	tests/test_product_command_schemas.py \
 	tests/test_standalone_cli.py \
+	tests/test_standalone_evolution.py \
 	tests/project_candidate.cmake \
 	tests/validate_project_ingestion.py \
 	tests/validate_project_analysis.py \
@@ -593,6 +613,22 @@ EXTRA_DIST = \
 	tests/validate_project_candidate.py \
 	tests/validate_project_assurance.py \
 	tests/validate_project_measurement.py \
+	tests/fixtures/oracle-c.manifest.json \
+	tests/fixtures/oracle-c/CMakeLists.txt \
+	tests/fixtures/oracle-c/compile_commands.json \
+	tests/fixtures/oracle-c/digest.c \
+	tests/fixtures/oracle-c/digest.h \
+	tests/fixtures/oracle-c/main.c \
+	tests/fixtures/representative-c.manifest.json \
+	tests/fixtures/representative-c/CMakeLists.txt \
+	tests/fixtures/representative-c/README.md \
+	tests/fixtures/representative-c/UNLICENSE \
+	tests/fixtures/representative-c/compile_commands.json \
+	tests/fixtures/representative-c/helper.h \
+	tests/fixtures/representative-c/model.h \
+	tests/fixtures/representative-c/parts.h \
+	tests/fixtures/representative-c/wire_lookup.c \
+	tests/fixtures/representative-c/wire_pins.c \
 	tests/fixtures/project-analysis/golden-v1.json \
 	tests/fixtures/project-recipe/golden-v1.json \
 	tests/fixtures/project-transformation/catalogue-golden-v1.json \
@@ -618,5 +654,70 @@ EXTRA_DIST = \
 	tests/fixtures/project-ingestion/autotools/project/tests/value_test.c \
 	tests/fixtures/project-ingestion/autotools/project/tests/value_benchmark.c \
 	tests/fuzz/checkpoint_fuzz.c \
+	docs/adr/ADR-0000-catylist-code-of-conduct.md \
+	docs/adr/ADR-0001-library-boundary-and-build-system.md \
+	docs/adr/ADR-0002-deterministic-rng-and-population-initialization.md \
+	docs/adr/ADR-0003-prime-and-elliptic-seed-schedules.md \
+	docs/adr/ADR-0004-generation-zero-validation-and-evaluation.md \
+	docs/adr/ADR-0005-generation-zero-public-run-integration.md \
+	docs/adr/ADR-0006-deterministic-tournament-selection.md \
+	docs/adr/ADR-0007-deterministic-crossover-dispatch.md \
+	docs/adr/ADR-0008-deterministic-mutation-dispatch.md \
+	docs/adr/ADR-0009-bounded-child-population-ownership.md \
+	docs/adr/ADR-0010-versioned-operator-substreams-and-parent-pair-planning.md \
+	docs/adr/ADR-0011-deterministic-complete-pair-child-production.md \
+	docs/adr/ADR-0012-deterministic-odd-tail-elite-cloning.md \
+	docs/adr/ADR-0013-deterministic-produced-child-evaluation.md \
+	docs/adr/ADR-0014-atomic-generation-advancement.md \
+	docs/adr/ADR-0015-bounded-public-multigeneration-run.md \
+	docs/adr/ADR-0016-layered-source-to-source-c-optimizer.md \
+	docs/adr/ADR-0017-explicit-public-termination-reason.md \
+	docs/adr/ADR-0018-bounded-generation-statistics.md \
+	docs/adr/ADR-0019-read-only-generation-observer.md \
+	docs/adr/ADR-0020-deterministic-application-requested-stopping.md \
+	docs/adr/ADR-0021-versioned-fitness-comparison-policy.md \
+	docs/adr/ADR-0022-bounded-deterministic-diversity.md \
+	docs/adr/ADR-0023-deterministic-convergence-and-stagnation.md \
+	docs/adr/ADR-0024-generalized-deterministic-elite-preservation.md \
+	docs/adr/ADR-0025-stable-rank-based-parent-selection.md \
+	docs/adr/ADR-0026-human-readable-abstraction-and-audit-projection.md \
+	docs/adr/ADR-0027-reference-byte-genome-operators.md \
+	docs/adr/ADR-0028-evidence-driven-adaptive-mutation.md \
+	docs/adr/ADR-0029-opt-in-secure-erasure-lifecycle.md \
+	docs/adr/ADR-0030-versioned-checkpoint-and-deterministic-resume.md \
+	docs/adr/ADR-0031-deterministic-population-storage-recycling.md \
+	docs/adr/ADR-0032-deterministic-bounded-parallel-evaluation.md \
+	docs/adr/ADR-0033-reproducible-core-benchmark-evidence.md \
+	docs/adr/ADR-0042-structured-recipe-evolution.md \
+	docs/adr/ADR-0043-bounded-parallel-source-orchestration.md \
+	docs/adr/ADR-0046-rea-assisted-recovery-and-source-admission.md \
+	docs/adr/ADR-0048-evo-rea-build-runner-and-encrypted-source-vault.md \
+	docs/adr/ADR-0049-language-matched-security-checks.md \
+	docs/specs/EVO-001-library-contract.md \
+	docs/specs/EVO-002-source-optimizer-contract.md \
+	docs/specs/EVO-004-rea-recovery-integration-contract.md \
+	docs/schemas/evo-project-orchestration-v1.schema.json \
+	docs/schemas/evo-project-search-orchestration-trace-v1.schema.json \
+	docs/schemas/evo-project-search-v1.schema.json \
+	docs/engineering/stability-baseline.json \
+	docs/engineering/version-surfaces.md \
+	docs/engineering/code-scanning-approvals.toml \
+	docs/engineering/code-scanning-dispositions.toml \
+	docs/engineering/CODE-SCANNING-WAIVERS.md \
+	docs/architecture.md \
+	docs/roadmap.md \
+	LICENSE \
+	LICENSES/Apache-2.0.txt \
+	NOTICE \
+	CONTRIBUTING.md \
+	scripts/verify-installed-core-version.sh \
+	tests/CMakeLists.txt \
+	tests/validate_project_orchestration.py \
+	tests/validate_project_search.py \
+	SECURITY.md \
+	scripts/stability_baseline.py \
+	tests/test_stability_baseline.py \
+	docs/adr/ADR-0051-stability-contract-and-release-baseline.md \
+	docs/specs/EVO-005-compatibility-contract.md \
 	build-aux/.gitkeep \
 	m4/.gitkeep

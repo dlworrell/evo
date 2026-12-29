@@ -1,6 +1,7 @@
 # CodeQL triage: `rea/` scope
 
-Status: first triage, 2026-11-07; updated for EVO #228, 2026-12-03
+Status: first triage, 2026-11-07; updated for EVO #228, 2026-12-03, and for
+the 7.2.0 re-ingest, EVO #283, and the review of every open alert, 2026-12-26
 Scope: `rea/` (EVO ADR-0046 Amendment 1), under EVO ADR-0049 and Catylist ADR-0009
 Source: CodeQL 2.27.2 `security-extended`. The scans were the PR analysis of
 EVO #188 and a whole-tree run (EVO Actions run 42345658923, SARIF retained as
@@ -100,9 +101,66 @@ fixed in its own commit:
 The regex time limit (97,760 cases) and the Qwen Evidence command (1,121
 hostile names) were clean.
 
+## EVO #283 (REA 7.2.0 re-ingest)
+
+GitHub reports 17 results as new in the re-ingest: 12 high and 5 medium. They
+are all in upstream code. One is fixed, and the other 16 are for the owner to
+dismiss.
+
+| Location                                                                                                                                                              | Rule                                                                            | Disposition                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/application/desktop/DesktopExportReaders.ts:56`                                                                                                                  | js/file-system-race                                                             | **Fixed** (REA-Local, EVO #277): the screenshot is measured and read through one descriptor.                                                                                                                                                                                                                                                 |
+| `src/application/InstalledReaPackage.ts:42`                                                                                                                           | js/file-system-race                                                             | Accepted, low. It checks the type and size of an installed package's `package.json` and then reads it. The decision uses only the bytes that were read, so a swapped file can only make this read larger or fail. The function is synchronous, and REA's lint allows a descriptor only through its asynchronous owner. Dismiss as won't fix. |
+| `src/application/ClientRegistrationIdentity.ts:219`                                                                                                                   | js/file-system-race                                                             | Accepted, low. The same pattern for npm's `.cmd` shim. It opens with `O_NONBLOCK` and checks the length again after the read. Dismiss as won't fix.                                                                                                                                                                                          |
+| `src/application/Uninstall.ts:1225`                                                                                                                                   | js/user-controlled-bypass                                                       | False positive. The condition skips a project folder with no configuration file, for the user who runs `rea uninstall`. It does not guard a privilege.                                                                                                                                                                                       |
+| `src/domain/analysisErrorPresentation.ts:468`, `:470`                                                                                                                 | js/user-controlled-bypass                                                       | False positive. The conditions choose which error supplies the advice text.                                                                                                                                                                                                                                                                  |
+| `src/application/environment/environmentCompare.ts:357`                                                                                                               | js/unvalidated-dynamic-method-call                                              | False positive. `check` comes from a `Map` of the served tools, and a name that is not in it returns `not-served` first.                                                                                                                                                                                                                     |
+| `scripts/build-windows-native.mjs:102`                                                                                                                                | js/http-to-file-access                                                          | Not a defect. This is upstream's own version of the EVO fix: the download is checked against SHASUMS256 before it is written. Dismiss as won't fix.                                                                                                                                                                                          |
+| `scripts/generate-wpf-baml-known-types.mjs:142`                                                                                                                       | js/http-to-file-access                                                          | Not a defect. A maintainer runs this generator by hand. Each source is fetched at a pinned commit and must match a recorded SHA-256. Dismiss as won't fix.                                                                                                                                                                                   |
+| `scripts/ci/npm-release.mjs:60`                                                                                                                                       | js/file-access-to-http                                                          | Not a defect. Upstream's release job asks the npm registry for the version named in `package.json`. EVO does not run it. Dismiss as won't fix.                                                                                                                                                                                               |
+| `scripts/verify-real-ghidra-decompile-timeout.mjs:420`                                                                                                                | js/clear-text-logging                                                           | Not a defect. The verifier prints its own report. The environment value in it is the JVM heap limit, `GHIDRA_HEADLESS_MAXMEM`. Dismiss as used in tests.                                                                                                                                                                                     |
+| `tests/fixtures/idaVerifierCleanup.mjs:77`                                                                                                                            | js/clear-text-logging                                                           | Test fixture with inert values (`/inert/config`). Dismiss as used in tests.                                                                                                                                                                                                                                                                  |
+| `tests/boundary/filesystem/aubeBinShimRegistration.test.ts:133` (two results)                                                                                         | js/shell-command-injection-from-environment, js/indirect-command-line-injection | Test code. It runs `/bin/sh` on a shim that the test wrote in its own temp folder. Dismiss as used in tests.                                                                                                                                                                                                                                 |
+| `src/artifacts/HexRecordArtifactReader.test.ts:225`, `src/application/ntfs/NtfsJournalPaging.test.ts:87`, `src/application/McpClientRegistration.formats.test.ts:283` | js/file-system-race                                                             | Tests that change or re-read their own temp files on purpose. Dismiss as used in tests.                                                                                                                                                                                                                                                      |
+
+## Every open alert (2026-12-26)
+
+The owner asked for a solution for each alert, or a waiver with a plan. The
+scan of `fitment` (EVO Actions run 52012388873) reported 319 results, all but
+five of them under `rea/`. EVO's
+`docs/engineering/code-scanning-dispositions.toml` is now the one list of
+dispositions, with a GitHub reason and comment for each, and
+`docs/engineering/CODE-SCANNING-WAIVERS.md` holds the waivers. Where an older
+section of this file gives another reason for the same alert, that list wins.
+
+Fixed in `rea/`, six results:
+
+- `third_party/evmole/evmole/javascript/src/evmole_cli.mjs`
+  (js/file-system-race): the size check and the read use one file handle.
+- `third_party/pwndbg/pwndbg/pwndbg/aglib/file.py`
+  (py/insecure-temporary-file): the file is created with `mkstemp`, and removed
+  after a failed download.
+- `third_party/pwntools/pwntools/pwnlib/tubes/ssh.py`
+  (py/insecure-temporary-file): `upload_dir` creates its archive with
+  `NamedTemporaryFile`, and removes it.
+- `third_party/pwntools/pwntools/pwnlib/gdb.py` (py/overly-permissive-file,
+  two results): the debug programs are no longer writable by every user.
+
+- `third_party/pwntools/pwntools/pwnlib/tubes/ssh.py` (py/tarslip):
+  `download_dir` unpacked an archive from the remote host without checking its
+  paths, so a hostile host could write outside the target folder. It uses the
+  `tar` extraction filter now, or its own check on Pythons without filters.
+
+One more defect was found and fixed on the way: `JadxSession.kt` created two
+temporary folders with predictable names.
+
+The three synchronous reads in REA's own code (`AubeBinShim.ts`,
+`InstalledReaPackage.ts` and `ClientRegistrationIdentity.ts`) are waived for
+now as CSW-004. The plan is a synchronous bounded read in REA's descriptor
+owner, offered to upstream REA.
+
 ## Open items
 
-- **Dismissals in code scanning.** This session cannot dismiss alerts (the
-  API is not available to it). The dispositions above are the record. In the
-  Security tab the owner can dismiss them as "false positive", "used in
-  tests" or "won't fix".
+- **Dismissals in code scanning.** The owner dismisses the listed alerts by
+  running EVO's "Code scanning dispositions" workflow with `apply` on. Without
+  it, the workflow only prints its plan.

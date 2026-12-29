@@ -6,9 +6,12 @@ import { SigrokRecordingProvider } from "../../../src/signals/SigrokRecordingPro
 import { TsharkCaptureProvider } from "../../../src/captures/TsharkCaptureProvider.js";
 import { SignalRecordingService } from "../../../src/application/signals/SignalRecordingService.js";
 import { PacketCaptureService } from "../../../src/application/captures/PacketCaptureService.js";
-import { ArtifactReaderFailure } from "../../../src/artifacts/ArtifactReader.js";
-import { withArtifactRegularFile } from "../../../src/artifacts/ArtifactFileOperation.js";
-import { readStableArtifact } from "../../../src/artifacts/readStableArtifact.js";
+import {
+  ArtifactReaderFailure,
+  malformedArtifact,
+} from "../../../src/resources/ArtifactReader.js";
+import { withArtifactRegularFile } from "../../../src/resources/ArtifactFileOperation.js";
+import { readStableArtifact } from "../../../src/resources/readStableArtifact.js";
 import { projectAnalysisError } from "../../../src/domain/analysisErrorProjection.js";
 import { PrivateRuntimeRoot } from "../../../src/process/PrivateRuntimeRoot.js";
 import { spawnOwnedProviderProcess } from "../../../src/process/ProviderProcess.js";
@@ -61,6 +64,27 @@ const fileOutcomeControls = (["signal", "capture"] as const).flatMap((kind) =>
 
 type FileOutcomeControl = (typeof fileOutcomeControls)[number];
 
+/** The physical read failure a control injects, with the facts production names. */
+const physicalFailure = (failure: FileOutcomeControl["failure"]): Error =>
+  failure === "denied"
+    ? Object.assign(new Error("controlled read denial"), { code: "EACCES" })
+    : failure === "format"
+      ? malformedArtifact("fixture", "controlled physical file failure")
+      : failure === "limit"
+        ? // The stable reader names the bound it refused, as production does.
+          new ArtifactReaderFailure(
+            "limit",
+            "controlled physical file failure",
+            {
+              boundary: "file-size",
+            },
+          )
+        : new ArtifactReaderFailure(
+            "integrity",
+            "controlled physical file failure",
+            { integrityCheck: "container-identity" },
+          );
+
 const createFileOutcomeFixture = async ({
   kind,
   stage,
@@ -78,20 +102,11 @@ const createFileOutcomeFixture = async ({
     command,
     kind === "signal"
       ? "if(process.argv.includes('--version')) console.log('sigrok-cli 0.7.2\\nlibsigrokdecode 0.5.3'); else console.log('annotation');"
-      : "if(process.argv.includes('--version')) console.log('TShark (Wireshark) 4.6.9 (fixture)'); else console.log('[]');",
+      : // Limiter probes run without the prlimit `--` terminator.
+        `if(!process.argv.includes('--')) console.log(process.argv.includes('--help') ? ' --as --fsize --cpu --core' : ${JSON.stringify(`${basename(limiter)} from util-linux 2.39.3`)}); else if(process.argv.includes('--version')) console.log('TShark (Wireshark) 4.6.9 (fixture)'); else console.log('[]');`,
     { mode: 0o700 },
   );
-  const physical =
-    failure === "denied"
-      ? Object.assign(new Error("controlled read denial"), { code: "EACCES" })
-      : new ArtifactReaderFailure(
-          failure === "format"
-            ? "format"
-            : failure === "limit"
-              ? "limit"
-              : "integrity",
-          "controlled physical file failure",
-        );
+  const physical = physicalFailure(failure);
   const selectedPath =
     resource === "limiter"
       ? limiter
@@ -270,7 +285,8 @@ it.each(fileOutcomeControls)(
         });
         expect(result.error).toMatchObject({ operation, capturedOutput });
         expect(fixture.caller.signal.reason).toBe(fixture.cancellationReason);
-        expect(fixture.launches).toBe(2);
+        // Packet inspection first probes the limiter's version and help.
+        expect(fixture.launches).toBe(kind === "signal" ? 2 : 4);
         expect(result.error.cleanupResources).toEqual([
           fixture.privateCopyPath,
           fixture.runtimeRoot.path,
@@ -300,7 +316,7 @@ it.each(fileOutcomeControls)(
         });
         expect(result.error).toMatchObject({ operation, capturedOutput });
         expect(fixture.caller.signal.reason).toBe(fixture.cancellationReason);
-        expect(fixture.launches).toBe(1);
+        expect(fixture.launches).toBe(kind === "signal" ? 1 : 3);
         expect(fixture.commandReads).toBe(2);
         expect(fixture.limiterReads).toBe(2);
         if (fixture.runtimeRoot === undefined)

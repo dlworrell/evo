@@ -19,12 +19,12 @@ package.
 
 EVO 0.43.0 contains the completed deterministic C17 evolutionary-search core,
 the private source-optimizer foundation through bounded external-process
-orchestration, and the first executable-facing product command contract. It is
-not yet the installed standalone application.
+orchestration, the executable-facing product command contract and the installed
+standalone `evo` application.
 
 The source-optimizer foundation provides strict project-manifest ingestion,
 immutable baseline snapshots, normalized compilation-unit and Clang/LLVM
-evidence, canonical transformation recipes, three versioned AST-aware C
+evidence, canonical transformation recipes, four versioned AST-aware C
 operations, isolated source-candidate materialization, candidate correctness
 assurance, reproducible baseline-versus-candidate measurement, deterministic
 structured recipe evolution, and bounded external-process orchestration with
@@ -69,15 +69,18 @@ foundation without claiming an installed CLI. Issue #67 fixes the command and
 configuration contract consumed by the next production-provider and installed
 application milestones.
 
-**#67 and #114 are complete; #93 is the current dependency-ready implementation boundary.**
-The command contract landed in [PR #122](https://github.com/dlworrell/evo/pull/122)
-and the built-in production providers landed in
-[PR #119](https://github.com/dlworrell/evo/pull/119). Both are on `main`.
-The Catylist classification prerequisite in
-[#112](https://github.com/dlworrell/evo/issues/112) is also resolved on both
-authoritative default branches. The next product increment is installation of
-the standalone executable; existing private providers and a command contract
-do not establish that installed-product acceptance.
+**#67 and #114 are complete. #93, #68 and #69 are implemented together under
+[ADR-0050](adr/ADR-0050-installed-evolution-and-evidence-bundle.md) and close when
+that change reaches the release branch.** The installed `evo` runs `analyze`,
+`evolve`, `replay` and `report`, writes the sealed evidence bundle, and is proven
+on an oracle project and on an unmodified excerpt of fpgatools through both build
+frontends. An independent security and release review is still open. It does not hold
+these three issues; the owner decides on it with the 1.0 release under #56.
+
+**#56 is in progress.** [EVO-005](specs/EVO-005-compatibility-contract.md) and
+[ADR-0051](adr/ADR-0051-stability-contract-and-release-baseline.md) state and check
+what stays compatible, and list each acceptance criterion with its evidence. The
+1.0 release itself is the owner's decision.
 
 The [2026-10-27 issue reconciliation](engineering/reports/EVO-ISS-001-open-issue-reconciliation-20261027.md)
 records the merged evidence, audit closure conditions and remaining work.

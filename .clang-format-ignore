@@ -1,0 +1,5 @@
+# Third-party sources, kept as published. Their digests are checked.
+tests/fixtures/representative-c/helper.h
+tests/fixtures/representative-c/model.h
+tests/fixtures/representative-c/parts.h
+tests/fixtures/representative-c/wire_pins.c

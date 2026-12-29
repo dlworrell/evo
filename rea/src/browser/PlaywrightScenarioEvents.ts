@@ -9,8 +9,10 @@ import type {
   WebSocket,
   Worker,
 } from "playwright-core";
+import { compareUtf16Strings } from "../domain/canonicalOrdering.js";
 
 import type { SanitizedBrowserUrl } from "../domain/browserObservation.js";
+import { Budget } from "../domain/budget.js";
 import {
   browserScenarioEventSchema,
   type BrowserScenarioEvent,
@@ -25,8 +27,13 @@ import type {
 } from "../domain/browserNetworkEvidence.js";
 import type { BrowserScenarioCaptureLimits } from "../domain/browserScenarioCaptureLimits.js";
 import { DEFAULT_BROWSER_SCENARIO_CAPTURE_LIMITS } from "../domain/browserScenarioCaptureLimits.js";
-import { captureNetworkBody } from "./network/PlaywrightNetworkContent.js";
+import {
+  captureNetworkBody,
+  type NetworkBodyRedaction,
+  type NetworkReadOptions,
+} from "./network/PlaywrightNetworkContent.js";
 import { PlaywrightScenarioNetwork } from "./network/PlaywrightScenarioNetwork.js";
+import { CONTENT_TYPE_HEADER } from "../domain/browserNetworkMediaType.js";
 
 type EventName =
   | "console"
@@ -47,8 +54,8 @@ type UnindexedEvent = BrowserScenarioEvent extends infer Event
 interface EventCaptureOptions {
   readonly page: Page;
   readonly context?: BrowserContext;
-  /** A fresh launch context is wholly owned; connected contexts can contain other tabs. */
   readonly ownsContext?: boolean;
+  readonly trackPopupDiscovery?: boolean;
   readonly enabled: ReadonlySet<EventName>;
   readonly secrets: BrowserScenarioSecrets;
   readonly network?: BrowserNetworkContentSelection;
@@ -56,8 +63,6 @@ interface EventCaptureOptions {
   readonly signal?: AbortSignal;
 }
 
-// Conservative allocation accounting includes UTF-16 storage and worst-case
-// JSON escaping. Check before schema cloning; never serialize to measure.
 const MAX_LISTENER_OWNERS = 2048;
 const allocationCost = (value: unknown, remaining: number): number => {
   if (typeof value === "string") return value.length * 8 + 2;
@@ -85,7 +90,6 @@ type TextEvent = Exclude<
   { readonly transaction_id: string }
 >;
 
-/** Count parsed text without allocating another serialization or copying bodies. */
 const eventTextUnits = (value: unknown): number => {
   if (typeof value === "string") return value.length;
   if (value === null || typeof value !== "object") return 0;
@@ -97,10 +101,13 @@ const eventTextUnits = (value: unknown): number => {
 };
 
 type EventKind = BrowserScenarioEvent["kind"];
-/** Arrival-ordered Playwright event capture with current-step attribution. */
 export class PlaywrightScenarioEvents {
   private readonly items: BrowserScenarioEvent[] = [];
-  private retainedCost = 0;
+  private readonly networkBodyRedaction = new WeakMap<
+    BrowserScenarioEvent,
+    NetworkBodyRedaction
+  >();
+  private readonly retained: Budget;
   private dropped = 0;
   private readonly omittedKinds = new Map<
     EventKind,
@@ -119,6 +126,8 @@ export class PlaywrightScenarioEvents {
   private readonly secrets: BrowserScenarioSecrets;
   private readonly limits: BrowserScenarioCaptureLimits;
   private readonly ownsContext: boolean;
+  private readonly observePopups: boolean;
+  private discoveredPopup = false;
   private pages = new WeakSet<Page>();
   private readonly incompleteFamilies = new Set<EventName>();
   private readonly network: PlaywrightScenarioNetwork | undefined;
@@ -128,6 +137,7 @@ export class PlaywrightScenarioEvents {
   private sourcePrivacyIncomplete = false;
   private opaqueRedirectObserved = false;
   private eventPrivacyFinalized = false;
+  private finalizationCompleted = false;
 
   constructor(options: EventCaptureOptions) {
     const network = options.network ?? {
@@ -140,9 +150,12 @@ export class PlaywrightScenarioEvents {
       this.enabled = new Set([...this.enabled, "network"]);
     this.secrets = options.secrets;
     this.limits = options.limits ?? DEFAULT_BROWSER_SCENARIO_CAPTURE_LIMITS;
+    this.retained = new Budget(this.limits.max_total_event_allocation_bytes);
     this.ownsContext = options.ownsContext === true;
+    this.observePopups =
+      this.enabled.size > 0 || options.trackPopupDiscovery === true;
     this.pages.add(options.page);
-    if (this.ownsContext && this.enabled.size > 0) {
+    if (this.ownsContext && this.observePopups) {
       const context = options.context ?? options.page.context();
       const onPage = (page: Page) => this.popup(page);
       context.on("page", onPage);
@@ -154,7 +167,7 @@ export class PlaywrightScenarioEvents {
         selection: network,
         limits: this.limits,
         secrets: options.secrets,
-        emit: (event) => this.push(event),
+        emit: (event, bodyRedaction) => this.push(event, bodyRedaction),
         admitText: (kind, values) => this.admitProducerText(kind, values, true),
         admitContentBody: (input) => this.admitContentBody(input),
         omitNetwork: (id, kind, reason) => this.omitNetwork(id, kind, reason),
@@ -167,8 +180,6 @@ export class PlaywrightScenarioEvents {
         try {
           return this.pages.has(request.frame().page());
         } catch (cause: unknown) {
-          // Initial popup navigations can lack a frame. Never guess ownership
-          // from a URL in a shared context; connect captures are attach-limited.
           void cause;
           return false;
         }
@@ -203,7 +214,6 @@ export class PlaywrightScenarioEvents {
     this.stepIndex = index;
   }
 
-  /** Manual page fetch can conceal a redirect response from Playwright. */
   opaqueRequestRedirect(): void {
     if (!this.sealed && this.enabled.has("network"))
       this.opaqueRedirectObserved = true;
@@ -217,7 +227,10 @@ export class PlaywrightScenarioEvents {
     return this.sequence;
   }
 
-  /** Drain selected network content and freeze the result before browser teardown. */
+  captureFinalized(): boolean {
+    return this.finalizationCompleted;
+  }
+
   async finish(): Promise<void> {
     this.stopNetwork?.();
     this.stopNetwork = undefined;
@@ -232,9 +245,13 @@ export class PlaywrightScenarioEvents {
         this.sealed = true;
       }
     }
+    this.finalizationCompleted = true;
   }
 
-  /** Report selected popup event families with unrecoverable pre-discovery gaps. */
+  hasDiscoveredPopup(): boolean {
+    return this.discoveredPopup;
+  }
+
   limitations(): readonly string[] {
     const popupGaps = [...this.incompleteFamilies].map(
       (family) =>
@@ -282,14 +299,14 @@ export class PlaywrightScenarioEvents {
       items: this.items,
       omissions: {
         by_kind: [...omittedKinds]
-          .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+          .sort(([left], [right]) => compareUtf16Strings(left, right))
           .map(([kind, omission]) => ({
             kind,
             count: omission.count,
             reasons: [...omission.reasons].sort(),
           })),
         network_transactions: [...this.omittedNetwork]
-          .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+          .sort(([left], [right]) => compareUtf16Strings(left, right))
           .map(([transaction_id, omission]) => ({
             transaction_id,
             omitted_kinds: [...omission.kinds].sort(),
@@ -301,7 +318,6 @@ export class PlaywrightScenarioEvents {
     };
   }
 
-  /** Apply final known secrets to retained event text independently of source readiness. */
   private async finalizeEventPrivacy(): Promise<void> {
     if (this.eventPrivacyFinalized) return;
     const sources = this.network?.sourcePrivacy() ?? new Map<string, boolean>();
@@ -323,10 +339,10 @@ export class PlaywrightScenarioEvents {
         original,
         this.limits.max_event_allocation_bytes,
       );
-      this.retainedCost -= oldCost;
+      this.retained.refund(oldCost);
       const available = Math.min(
         this.limits.max_event_allocation_bytes,
-        this.limits.max_total_event_allocation_bytes - this.retainedCost,
+        this.retained.remaining,
       );
       const extra = eventTextUnits(
         original.kind === "network-content"
@@ -384,11 +400,10 @@ export class PlaywrightScenarioEvents {
         reason =
           cost > this.limits.max_event_allocation_bytes
             ? "max-event-allocation-bytes"
-            : cost > available
-              ? "max-total-event-allocation-bytes"
-              : undefined;
+            : this.retained.tryCharge(cost)
+              ? undefined
+              : "max-total-event-allocation-bytes";
         if (reason === undefined) {
-          this.retainedCost += cost;
           this.items[retained++] = event;
           continue;
         }
@@ -514,31 +529,29 @@ export class PlaywrightScenarioEvents {
         };
       if (body.state === "captured") {
         const prior = body;
-        const source = {
-          headers: (): Record<string, string> =>
-            prior.media_type === null
-              ? {}
-              : { "content-type": prior.media_type },
-          headersArray: async () => [],
+        const readOptions: NetworkReadOptions = {
+          redactionScope: "response",
+          timeoutMs: 5000,
+          maxBodyBytes: this.limits.max_network_body_bytes,
+          maxBodyAllocationBytes: Math.min(
+            this.limits.max_network_body_allocation_bytes,
+            available,
+          ),
+          maxHeaderAllocationBytes:
+            this.limits.max_network_header_allocation_bytes,
+          maxMetadataAllocationBytes:
+            this.limits.max_network_metadata_allocation_bytes,
         };
         const protectedBody = await captureNetworkBody(
           async () => Buffer.from(prior.content, "base64"),
           event.phase,
-          source,
+          () => ({
+            value: prior.media_type,
+            redaction: this.networkBodyRedaction.get(event) ?? "unknown",
+            declarationNames: [CONTENT_TYPE_HEADER],
+          }),
           this.secrets,
-          {
-            redactionScope: "response",
-            timeoutMs: 5000,
-            maxBodyBytes: this.limits.max_network_body_bytes,
-            maxBodyAllocationBytes: Math.min(
-              this.limits.max_network_body_allocation_bytes,
-              available,
-            ),
-            maxHeaderAllocationBytes:
-              this.limits.max_network_header_allocation_bytes,
-            maxMetadataAllocationBytes:
-              this.limits.max_network_metadata_allocation_bytes,
-          },
+          readOptions,
         );
         body =
           protectedBody.state === "omitted"
@@ -574,26 +587,29 @@ export class PlaywrightScenarioEvents {
       : { ...event, ...metadata };
   }
 
-  private push(event: UnindexedEvent): BrowserScenarioEventAdmission {
+  private push(
+    event: UnindexedEvent,
+    bodyRedaction?: NetworkBodyRedaction,
+  ): BrowserScenarioEventAdmission {
     this.sequence += 1;
     const cost =
       allocationCost(event, this.limits.max_event_allocation_bytes) + 128;
-    const reason = this.admissionReason(cost);
-    if (this.sealed || reason !== undefined) {
-      const finalReason = reason ?? "max-events";
-      this.omitEvent(event.kind, finalReason);
-      return {
-        status: "omitted",
-        sequence: this.sequence,
-        reason: finalReason,
-      };
+    const reason =
+      this.admissionReason(cost) ??
+      (this.retained.tryCharge(cost)
+        ? undefined
+        : "max-total-event-allocation-bytes");
+    if (reason !== undefined) {
+      this.omitEvent(event.kind, reason);
+      return { status: "omitted", sequence: this.sequence, reason };
     }
-    this.retainedCost += cost;
     const parsed = browserScenarioEventSchema.parse({
       ...event,
       sequence: this.sequence,
       step_index: this.stepIndex,
     });
+    if (bodyRedaction !== undefined)
+      this.networkBodyRedaction.set(parsed, bodyRedaction);
     this.items.push(parsed);
     return { status: "retained", sequence: this.sequence };
   }
@@ -602,7 +618,6 @@ export class PlaywrightScenarioEvents {
     return this.admitProducerText(kind, values, false).status === "retained";
   }
 
-  /** Admit conservative output cost before running redaction or cloning. */
   private admitProducerText(
     kind: EventKind,
     values: Iterable<string>,
@@ -632,7 +647,7 @@ export class PlaywrightScenarioEvents {
       return "max-events";
     if (cost > this.limits.max_event_allocation_bytes)
       return "max-event-allocation-bytes";
-    if (cost > this.limits.max_total_event_allocation_bytes - this.retainedCost)
+    if (cost > this.retained.remaining)
       return "max-total-event-allocation-bytes";
     return undefined;
   }
@@ -668,6 +683,7 @@ export class PlaywrightScenarioEvents {
             bytes: input.observedBytes,
             sha256: "0".repeat(64),
             media_type: null,
+            media_type_source: "content-type-header",
             redacted: false,
           },
         },
@@ -791,9 +807,7 @@ export class PlaywrightScenarioEvents {
       page.on("worker", onWorker);
       this.retainListener(page, () => page.off("worker", onWorker));
     }
-    // Any selected family needs descendant discovery in shared contexts.
-    // Popup lifecycle records remain gated on their own selector below.
-    if (this.enabled.size > 0) {
+    if (this.observePopups) {
       const onPopup = (popup: Page) => this.popup(popup);
       page.on("popup", onPopup);
       this.retainListener(page, () => page.off("popup", onPopup));
@@ -906,11 +920,8 @@ export class PlaywrightScenarioEvents {
 
   private popup(page: Page): void {
     if (this.pages.has(page)) return;
-    if (
-      !this.admitOwner("popup-opened") ||
-      !this.admitText("popup-opened", page.url())
-    )
-      return;
+    this.discoveredPopup = true;
+    if (this.enabled.size === 0 || !this.admitOwner("popup-opened")) return;
     this.pages.add(page);
     for (const family of [
       "frames",
@@ -919,12 +930,14 @@ export class PlaywrightScenarioEvents {
       "downloads",
     ] as const)
       if (this.enabled.has(family)) this.incompleteFamilies.add(family);
-    const opened = {
-      url: page.url() === "" ? null : this.safeUrl(page.url()),
-      name: null,
-    };
     if (this.enabled.has("popups")) {
-      this.push({ kind: "popup-opened", ...opened });
+      const url = page.url();
+      if (this.admitText("popup-opened", url))
+        this.push({
+          kind: "popup-opened",
+          url: url === "" ? null : this.safeUrl(url),
+          name: null,
+        });
       const onClose = () => {
         if (!this.admitText("popup-closed", page.url())) return;
         this.push({

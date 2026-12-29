@@ -130,6 +130,7 @@ add_library(catalyst_evo_project_foundation STATIC
     src/project_transformation.c
     src/project_candidate_runtime.c
     src/project_candidate_model.c
+    src/project_candidate_patch.c
     src/project_candidate.c
     src/project_assurance_model.c
     src/project_assurance_runtime.c
@@ -150,6 +151,10 @@ add_library(catalyst_evo_project_foundation STATIC
     src/product_paths.c
     src/product_execution.c
     src/product_report.c
+    src/product_bundle.c
+    src/product_evaluation.c
+    src/product_evidence.c
+    src/product_evolution.c
 )
 target_compile_definitions(catalyst_evo_project_foundation
     PRIVATE EVO_PRODUCT_VERSION="${EVO_PRODUCT_VERSION}"

@@ -30,9 +30,22 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          fetch-depth: 2
           persist-credentials: false
       - name: Test standalone package contents and failure behavior
         run: python3 -m unittest tests/test_standalone_package.py
+      - name: Test the compatibility classes and archive inventory
+        run: python3 -m unittest tests/test_stability_baseline.py
+      - name: Require a version step for a changed interface
+        # The first parent is the branch that this change merges into (EVO-005).
+        run: |
+          baseline=docs/engineering/stability-baseline.json
+          if git cat-file -e "HEAD^1:$baseline"; then
+            git show "HEAD^1:$baseline" > "$RUNNER_TEMP/old-baseline.json"
+            python3 scripts/stability_baseline.py compare "$RUNNER_TEMP/old-baseline.json" "$baseline"
+          else
+            echo "The target branch has no baseline yet."
+          fi
       - name: Install declared toolchains and isolation runtime
         run: |
           sudo apt-get update
@@ -94,8 +107,12 @@ jobs:
             exit 1
           fi
           find "$RUNNER_TEMP/evo-relocated" -type f | sort
+      - name: Compare the source and installed command with the recorded interfaces
+        run: python3 scripts/stability_baseline.py check --evo "$RUNNER_TEMP/evo-relocated/bin/evo" --clang clang-18 --cc gcc-13
       - name: Exercise installed commands with real providers and no skips
         run: python3 tests/test_standalone_cli.py --prefix "$RUNNER_TEMP/evo-relocated" --require-providers
+      - name: Evolve, replay and report real C projects with the installed command
+        run: python3 tests/test_standalone_evolution.py --prefix "$RUNNER_TEMP/evo-relocated"
       - name: Package and verify the extracted executable
         env:
           PACKAGE_COMPILER: ${{ matrix.frontend == 'cmake-clang' && 'clang-18' || 'gcc-13' }}
@@ -125,4 +142,83 @@ jobs:
             ${{ runner.temp }}/evo-dynamic.txt
             ${{ runner.temp }}/evo-dependencies.txt
           if-no-files-found: warn
+          retention-days: 90
+
+  source-archive:
+    name: Source archive / ${{ matrix.frontend }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        frontend: [cmake-clang, autotools-gcc]
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install build tools and isolation runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes autoconf automake libtool bubblewrap clang clang-18 gcc-13 cmake ninja-build pkg-config
+      - name: Enable hosted-runner user namespaces
+        run: |
+          if sysctl kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          if sysctl kernel.unprivileged_userns_clone >/dev/null 2>&1; then
+            sudo sysctl -w kernel.unprivileged_userns_clone=1
+          fi
+      - name: Establish trusted system tool directories
+        run: |
+          stat -Lc '%U %G %a %n' /usr/local/bin /usr/bin /bin
+          sudo chmod go-w /usr/local/bin /usr/bin /bin
+          stat -Lc '%U %G %a %n' /usr/local/bin /usr/bin /bin
+      - name: Make the release archive
+        env:
+          CC: gcc-13
+        run: |
+          autoreconf -fvi
+          mkdir -p build/archive
+          cd build/archive
+          ../../configure
+          make dist
+          mkdir "$RUNNER_TEMP/release" "$RUNNER_TEMP/extracted"
+          mv catalyst-evo-*.tar.gz "$RUNNER_TEMP/release/"
+          cd "$RUNNER_TEMP/release"
+          sha256sum catalyst-evo-*.tar.gz > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          tar -xzf catalyst-evo-*.tar.gz -C "$RUNNER_TEMP/extracted" --strip-components=1
+      - name: Build and install from the archive with CMake
+        if: matrix.frontend == 'cmake-clang'
+        working-directory: ${{ runner.temp }}/extracted
+        env:
+          CC: clang-18
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/evo-prefix"
+          cmake --build build --parallel 2
+          cmake --install build
+      - name: Build and install from the archive with Autotools
+        if: matrix.frontend == 'autotools-gcc'
+        working-directory: ${{ runner.temp }}/extracted
+        env:
+          CC: gcc-13
+        run: |
+          ./configure --enable-warnings-as-errors --prefix="$RUNNER_TEMP/evo-prefix"
+          make -j2
+          make install
+      - name: Exercise the installed command and link a consumer
+        working-directory: ${{ runner.temp }}/extracted
+        env:
+          CC: gcc-13
+        run: |
+          python3 tests/test_standalone_cli.py --prefix "$RUNNER_TEMP/evo-prefix" --require-providers
+          sh scripts/verify-installed-core-version.sh "$RUNNER_TEMP/evo-prefix"
+      - name: Upload the release archive
+        if: matrix.frontend == 'autotools-gcc'
+        uses: actions/upload-artifact@v6
+        with:
+          name: source-archive-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
           retention-days: 90

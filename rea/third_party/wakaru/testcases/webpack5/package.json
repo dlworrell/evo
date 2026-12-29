@@ -12,7 +12,7 @@
     "lint:fix": "eslint src --fix --max-warnings=0"
   },
   "devDependencies": {
-    "webpack": "^5.88.2",
+    "webpack": "^5.104.1",
     "webpack-cli": "^5.1.4"
   },
   "pnpm": {

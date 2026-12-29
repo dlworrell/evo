@@ -18,7 +18,7 @@ static const evo_project_command_descriptor_t evo_project_commands[] = {
      EVO_PROJECT_COMMAND_EVOLVE,
      "evolve",
      "catalyst.evo.command.evolve.v1",
-     "evolve --manifest <file> --input <project> --evidence <analysis> --output <directory> [--checkpoint <file>]",
+     "evolve --manifest <file> --input <project> --evidence <analysis> --output <directory> [--checkpoint <file> [--resume]]",
      true,
      true,
      true,
