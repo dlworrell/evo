@@ -11,8 +11,9 @@ no entry covers is reported as a warning: it needs a fix or a disposition.
 GitHub API. It changes nothing without ``--apply``, and it leaves every alert
 of a path and rule open when there are more of them than the entry counts.
 With ``--approved`` it handles only the alerts that
-docs/engineering/code-scanning-approvals.toml names, on the ref named there, and
-fails unless each of them ends up dismissed.
+docs/engineering/code-scanning-approvals.toml names, on the ref named there. It
+fails before any change unless it can dismiss each of them. An approved alert
+that is already dismissed counts as done.
 
 Exit codes: 0 done, 1 undisposed results with ``check --strict``, 2 invalid
 input or a failed request.
@@ -22,7 +23,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 import tomllib
 import urllib.error
@@ -38,7 +38,9 @@ WAIVERS = ROOT / "docs/engineering/CODE-SCANNING-WAIVERS.md"
 APPROVALS = ROOT / "docs/engineering/code-scanning-approvals.toml"
 SCHEMA = "evo.code-scanning-dispositions.v1"
 APPROVALS_SCHEMA = "evo.code-scanning-approvals.v1"
-APPROVED_REF = re.compile(r"refs/pull/[1-9][0-9]*/merge")
+# The branches that security.yml scans on every push. It skips pull requests into fitment and main, so
+# their merge refs hold no alerts.
+SCANNED_REFS = ("refs/heads/main", "refs/heads/fitment", "refs/heads/dev-daily")
 WONT_FIX = "won't fix"
 REASONS = ("false positive", "used in tests", WONT_FIX)
 COMMENT_LIMIT = 280  # GitHub's limit for dismissed_comment
@@ -78,13 +80,13 @@ def load(path: Path = DISPOSITIONS, waivers: Path = WAIVERS, root: Path = ROOT) 
 
 
 def load_approvals(entries: dict, path: Path = APPROVALS) -> tuple[str, set[tuple[str, str]]]:
-    """The pull request ref and the listed (path, rule) pairs, each of which needs a disposition."""
+    """The scanned branch and the listed (path, rule) pairs, each of which needs a disposition."""
     document = tomllib.loads(path.read_text(encoding="utf-8"))
     if document.get("schema") != APPROVALS_SCHEMA:
         raise ValueError(f"schema must be {APPROVALS_SCHEMA}")
     ref = document.get("ref")
-    if not isinstance(ref, str) or not APPROVED_REF.fullmatch(ref):
-        raise ValueError("ref must be refs/pull/<number>/merge")
+    if ref not in SCANNED_REFS:
+        raise ValueError(f"ref must be one of {', '.join(SCANNED_REFS)}")
     approved = [(alert.get("path"), alert.get("rule")) for alert in document.get("alert") or []]
     if not approved or len(set(approved)) != len(approved):
         raise ValueError("approvals must name at least one alert, each once")
@@ -169,13 +171,15 @@ def run_dismiss(args, entries: dict) -> int:
     alerts = list_alerts(args.repository, ref, token)
     dismissals, skipped = plan(entries, alerts)
     if approved is not None:
+        if not alerts:
+            raise ValueError(f"nothing dismissed: GitHub lists no CodeQL alerts for {ref}")
         seen = {(((alert.get("most_recent_instance") or {}).get("location") or {}).get("path"),
                  (alert.get("rule") or {}).get("id")) for alert in alerts}
         blocked = {key for key, _ in skipped}
-        unmet = sorted(key for key in approved if key not in seen or key in blocked)
-        if unmet:
-            raise ValueError("nothing dismissed: not found, or more than the recorded count: "
-                             + ", ".join(f"{path} {rule}" for path, rule in unmet))
+        problems = [f"{path} {rule}: " + ("not found" if (path, rule) not in seen else "more than the recorded count")
+                    for path, rule in sorted(approved) if (path, rule) not in seen or (path, rule) in blocked]
+        if problems:
+            raise ValueError(f"nothing dismissed on {ref}: " + "; ".join(problems))
         dismissals = [(number, entry) for number, entry in dismissals if (entry["path"], entry["rule"]) in approved]
         skipped = []
     for (path, rule), numbers in skipped:

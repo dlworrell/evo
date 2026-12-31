@@ -275,3 +275,12 @@ block a release to `main`. That left dismissing them by hand, one at a time.
 - An approval is a merged, signed commit that shows who approved what.
 - A merge made for another reason changes nothing, unless it changes this file.
 - Agents may prepare the file. They do not merge it.
+
+### Correction (2026-12-31)
+
+Item 1 said "names a pull request". That could not work for a release: under
+Amendment 2 the Security workflow skips pull requests into `fitment` and `main`,
+so their merge refs hold no alerts. The run for pull request 295 found none of
+its alerts and changed nothing. The file now names a branch that is scanned on
+every push: `main`, `fitment` or `dev-daily`. An approved alert that is already
+dismissed counts as done, so a run that stopped partway can be repeated.
