@@ -97,8 +97,9 @@ reports, and measured times.
   search differently. It then reports a mismatch (exit 24), never a false success.
   Keep the recorded version if you need to replay old evidence.
 - Resuming an `evolve` checkpoint is promised only with the EVO version that wrote
-  it. EVO refuses a checkpoint whose recorded baseline, analysis, policies or
-  providers differ.
+  it. EVO refuses a checkpoint whose recorded baseline, analysis, seed, toolchain,
+  workload, host, catalogue or policies differ. The
+  [CLI guide](../guides/standalone-cli.md#checkpoints) lists each identity.
 
 ## 5. Supported systems
 
