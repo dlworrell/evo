@@ -48,7 +48,8 @@ Within one major version, correct C source keeps compiling and keeps its meaning
   of a structure. A zero value in a new input field keeps the earlier behavior.
 - Breaking: removing or renaming a public name; changing a function or callback
   signature, an enumerator's value or a macro's value; and removing, moving or
-  retyping a field.
+  retyping a field. A field whose size or offset changes counts as moved, even
+  when its declared type reads the same.
 - New enumerators may appear in a minor version. Handle unknown status and
   termination values.
 - Use designated initializers, or clear a structure before you fill it. Positional
