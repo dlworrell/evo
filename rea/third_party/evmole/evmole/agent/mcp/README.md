@@ -11,7 +11,7 @@ MCP-compatible agents and clients.
 npx -y evmole-mcp@latest
 ```
 
-Node.js 22 or newer is required.
+Node.js 22.12 or newer is required.
 
 ## Configure an MCP client
 
