@@ -12,6 +12,10 @@ Prints GitHub Actions outputs:
 - ``all``: ``true`` when every check runs because the change could not be
   computed (a manual run, a new branch, or a base commit that is missing).
 
+A push to ``fitment`` (``--ref``) gets every CodeQL language in the repository,
+whatever it changed: GitHub drops the alerts of a language that the newest
+commit did not scan, and the release check reads that commit.
+
 ``--list FILE`` also writes the changed paths, one per line, for the SARIF gate.
 Standard library only; needs ``git``.
 """
@@ -36,6 +40,7 @@ CODEQL = {
 SHELL = {".sh", ".bash"}
 UNCOVERED = {".swift": "swift"}  # CodeQL Swift needs a macOS build; not run here
 ZERO = "0" * 40
+RELEASE_REF = "refs/heads/fitment"
 
 
 def language_flags(paths: list[str]) -> dict:
@@ -99,11 +104,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--event", required=True, help="github.event_name")
     parser.add_argument("--base", default="", help="base commit (pull_request base, or push before)")
     parser.add_argument("--head", default="", help="head commit")
+    parser.add_argument("--ref", default="", help="github.ref")
     parser.add_argument("--repo", type=Path, default=Path("."))
     parser.add_argument("--list", type=Path, help="write the changed paths here")
     args = parser.parse_args(argv)
     paths = changed_paths(args.base, args.head, args.repo) if args.event in ("pull_request", "push") else None
     flags = everything(args.repo) if paths is None else language_flags(paths)
+    if args.event == "push" and args.ref == RELEASE_REF:
+        flags["codeql"] = everything(args.repo)["codeql"]
     if args.list:
         args.list.write_text("".join(f"{p}\n" for p in (paths or [])), encoding="utf-8")
     print("\n".join(outputs(flags, paths is None)))
