@@ -71,12 +71,12 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 | 1d7178f                   | tests/evaluation/evidenceReadCommand.test.ts                                                                                         | Required test for the Evidence read command with hostile names (fitment #248)                                  | Not offered yet |
 | 7d8256c, 710fa28          | third_party/pwntools/pwntools/pwnlib/tubes/ssh.py                                                                                    | Remote archives unpacked only inside the target folder (py/tarslip); upload archive created safely and removed | Not offered yet |
 | 7d8256c                   | third_party/pwntools/pwntools/pwnlib/gdb.py                                                                                          | Debug programs no longer set to mode 0777 (py/overly-permissive-file)                                          | Not offered yet |
-| 7d8256c                   | third_party/pwndbg/pwndbg/pwndbg/aglib/file.py                                                                                       | Remote file copy created with mkstemp and removed after a failure (py/insecure-temporary-file)                 | Not offered yet |
+| 7d8256c, 759c214          | third_party/pwndbg/pwndbg/pwndbg/aglib/file.py                                                                                       | Remote file copy created with mkstemp and removed after any failure (py/insecure-temporary-file)               | Not offered yet |
 | 7d8256c                   | third_party/evmole/evmole/javascript/src/evmole_cli.mjs, third_party/evmole/evmole/javascript/tests/cli.test.mjs                     | Size check and read on one file handle, with a test (js/file-system-race)                                      | Not offered yet |
 | 7d8256c                   | third_party/jadx-headless-mcp/src/main/kotlin/com/atxx/jhmcp/JadxSession.kt                                                          | Two temporary folders created with unpredictable names                                                         | Not offered yet |
 | 3b84de3                   | package-lock.json, licenses/npm-dependencies.txt                                                                                     | semver 5.7.3 in a development-only dependency (ReDoS advisory)                                                 | Not offered yet |
-| 3b84de3                   | third_party/evmole/evmole/agent/mcp/package.json, package-lock.json                                                                  | fast-uri, hono, @hono/node-server and ip-address by override (Dependabot)                                      | Not offered yet |
-| 3b84de3                   | third_party/evmole/evmole/javascript/examples/{esbuild,parcel,parcel_packageExports,webpack}/package.json, package-lock.json         | Bundlers and their parsers updated (Dependabot)                                                                | Not offered yet |
+| 3b84de3, 0acfee4          | third_party/evmole/evmole/agent/mcp/package.json, package-lock.json, README.md                                                       | fast-uri, hono, @hono/node-server and ip-address by override; needs Node 22.12 (Dependabot)                    | Not offered yet |
+| 3b84de3, b8085e8          | third_party/evmole/evmole/javascript/examples/{esbuild,parcel,parcel_packageExports,webpack}/package.json, package-lock.json         | Bundlers and their parsers updated (Dependabot)                                                                | Not offered yet |
 | 3b84de3                   | third_party/wabt/wabt/docs/demo/third_party/package.json, package-lock.json                                                          | esbuild 0.28.1 (Dependabot)                                                                                    | Not offered yet |
 | 3b84de3                   | third_party/wakaru/docs-site/package.json, package-lock.json                                                                         | vite 8.2.6, parse5, minimatch and vitest (Dependabot)                                                          | Not offered yet |
 | 3b84de3                   | third_party/wakaru/docs-site/examples/shop-demo/package.json, package-lock.json                                                      | webpack 5.104.1 (Dependabot)                                                                                   | Not offered yet |
@@ -104,6 +104,18 @@ Each fix is an EVO pull request that changes files under `rea/` and carries a
 - **docutils 0.19 in mitmproxy's `uv.lock` (high, GHSA-c3cf-rq9c-2hg9).** Only
   awscli needs it, for mitmproxy's own releases, and awscli allows nothing newer.
   EVO neither installs nor runs it.
+- **Overrides across a major version (EVO #310, #312).** The open advisories have
+  no fix in the older major version. Checked on 2026-12-31 with Node 22.24:
+  - css-what 8.1.0 and domutils 4.1.0 in EVMole's JavaScript examples: css-what
+    up to 8.0.0 and domutils up to 4.0.2 are affected. `npm run build` succeeds
+    for the webpack, parcel, parcel_packageExports, esbuild and vite examples with
+    the committed lock files and the published evmole 0.10.1 package.
+  - minimatch 11.0.10 for `^9` in mitmproxy's `web`: 7.0.0 to 11.0.7 are affected.
+    Only typescript-eslint uses it, so it is a development tool and not shipped.
+    ESLint, `tsc`, all 382 Jest tests and `vite build` pass. It needs Node 20 or
+    22 and later, which vite 7.3.8 already requires. Its licence is BlueOak-1.0.0
+    instead of ISC. `licenses/npm-dependencies.txt` lists REA's own packages, so
+    it does not cover this one.
 
 ## Vendored layout
 
