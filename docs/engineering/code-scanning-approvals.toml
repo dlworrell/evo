@@ -4,8 +4,8 @@
 # code-scanning-dispositions.toml records for the same path and rule.
 schema = "evo.code-scanning-approvals.v1"
 
-# The release that the alerts block: https://github.com/dlworrell/evo/pull/295
-ref = "refs/pull/295/merge"
+# The scanned branch that shows the alerts.
+ref = "refs/heads/main"
 
 [[alert]]
 path = "rea/scripts/verify-real-ghidra-decompile-timeout.mjs"

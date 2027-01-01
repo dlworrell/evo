@@ -2,7 +2,8 @@ name: Security
 
 # Language-matched security checks on every change (EVO ADR-0049, owner
 # decision 2026-11-07). A changes job finds which languages the change touches;
-# each one gets its own check:
+# each one gets its own check. A push to fitment gets CodeQL for every language in
+# the repository, because the release check reads that commit (Amendment 5):
 #
 #   C and C++                 AES-SEC-001 governance (its own workflow) and CodeQL
 #   JavaScript/TypeScript,    CodeQL, one analysis per language
@@ -58,7 +59,7 @@ jobs:
         run: python3 -m unittest discover -s tools/ci_security -p 'test_*.py'
       - id: detect
         name: Detect changed languages
-        run: python3 tools/ci_security/changed_languages.py --event "$EVENT" --base "$BASE" --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+        run: python3 tools/ci_security/changed_languages.py --event "$EVENT" --base "$BASE" --head "$HEAD_SHA" --ref "$GITHUB_REF" >> "$GITHUB_OUTPUT"
       - name: Note languages without a check
         if: steps.detect.outputs.uncovered != '[]'
         env:

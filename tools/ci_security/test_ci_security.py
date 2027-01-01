@@ -4,7 +4,8 @@ L1 each language's files select its CodeQL language; workflow files select actio
 L2 a rea/-only change leaves evo_native false; anything outside rea/ sets it;
 L3 a manual run, a new branch or a missing base runs every check for the languages the repository holds
    (CodeQL fails on a language with no files); when git cannot list the files, every check runs;
-L4 the CLI diffs a real repository and writes the changed-path list;
+L4 the CLI diffs a real repository and writes the changed-path list; a push to fitment selects every CodeQL
+   language present, and no other branch or event does;
 G1 a high result in a changed file is flagged: it blocks in block mode and only warns in report mode (the
    default); the same result in an unchanged file, or a medium one, is not flagged;
 G2 a whole-tree run (no change list) never blocks;
@@ -110,6 +111,17 @@ class ChangedLanguagesTests(unittest.TestCase):
             self.assertEqual(json.loads(lines["codeql"]), ["javascript-typescript"])
             self.assertEqual((lines["evo_native"], lines["all"]), ("false", "false"))
             self.assertEqual(listing.read_text(), "rea/a.ts\n")
+            (repo / "tool.py").write_text("x\n")
+            git("add", "."); git("commit", "-qm", "py")
+            for event, ref, expected in (("push", "refs/heads/fitment", ["javascript-typescript", "python"]),
+                                         ("push", "refs/heads/dev-daily", ["python"]),
+                                         ("pull_request", "refs/heads/fitment", ["python"])):
+                out = io.StringIO()
+                with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                    cl.main(["--event", event, "--base", "HEAD~1", "--head", "HEAD", "--ref", ref, "--repo", str(repo)])
+                lines = dict(line.split("=", 1) for line in out.getvalue().splitlines())
+                self.assertEqual(json.loads(lines["codeql"]), expected, (event, ref))
+                self.assertEqual((lines["shell"], lines["all"]), ("false", "false"))
 
 
 class SarifGateTests(unittest.TestCase):

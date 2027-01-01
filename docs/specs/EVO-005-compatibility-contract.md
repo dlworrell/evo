@@ -48,7 +48,8 @@ Within one major version, correct C source keeps compiling and keeps its meaning
   of a structure. A zero value in a new input field keeps the earlier behavior.
 - Breaking: removing or renaming a public name; changing a function or callback
   signature, an enumerator's value or a macro's value; and removing, moving or
-  retyping a field.
+  retyping a field. A field whose size or offset changes counts as moved, even
+  when its declared type reads the same.
 - New enumerators may appear in a minor version. Handle unknown status and
   termination values.
 - Use designated initializers, or clear a structure before you fill it. Positional
@@ -97,8 +98,9 @@ reports, and measured times.
   search differently. It then reports a mismatch (exit 24), never a false success.
   Keep the recorded version if you need to replay old evidence.
 - Resuming an `evolve` checkpoint is promised only with the EVO version that wrote
-  it. EVO refuses a checkpoint whose recorded baseline, analysis, policies or
-  providers differ.
+  it. EVO refuses a checkpoint whose recorded baseline, analysis, seed, toolchain,
+  workload, host, catalogue or policies differ. The
+  [CLI guide](../guides/standalone-cli.md#checkpoints) lists each identity.
 
 ## 5. Supported systems
 

@@ -259,7 +259,7 @@ def core_changes(old: dict, new: dict) -> list[tuple[str, str]]:
         elif after != before:
             changes.append(("additive", f"struct {name} gained fields at its end"))
         elif struct != new["structs"][name]:
-            changes.append(("additive", f"struct {name} has a new layout; consumers must rebuild"))
+            changes.append(("breaking", f"struct {name} keeps its fields but not their layout"))
     for kind in ("enums", "structs"):
         changes += [("additive", f"{kind[:-1]} {name} was added")
                     for name in new[kind] if name not in old[kind]]
