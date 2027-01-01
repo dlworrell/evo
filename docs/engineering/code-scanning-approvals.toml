@@ -4,7 +4,7 @@
 # code-scanning-dispositions.toml records for the same path and rule.
 schema = "evo.code-scanning-approvals.v1"
 
-# The scanned branch that shows the alerts.
+# The scanned branch that shows the alerts. The pull request shows the plan first.
 ref = "refs/heads/main"
 
 [[alert]]

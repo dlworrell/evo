@@ -112,8 +112,7 @@ def plan(entries: dict, alerts: list[dict]) -> tuple[list[tuple[int, dict]], lis
     """Open alerts to dismiss, and the paths and rules that hold more alerts than their entry."""
     groups = defaultdict(list)
     for alert in alerts:
-        path = ((alert.get("most_recent_instance") or {}).get("location") or {}).get("path")
-        groups[path, (alert.get("rule") or {}).get("id")].append(alert)
+        groups[key_of(alert)].append(alert)
     dismissals, skipped = [], []
     for key, group in sorted(groups.items(), key=str):
         opened = [alert["number"] for alert in group if alert["state"] == "open"]
@@ -137,13 +136,18 @@ def request(method: str, path: str, token: str, body: dict | None = None):
         return json.load(response)
 
 
-def list_alerts(repository: str, ref: str, token: str) -> list[dict]:
+def key_of(alert: dict) -> tuple:
+    return (((alert.get("most_recent_instance") or {}).get("location") or {}).get("path"),
+            (alert.get("rule") or {}).get("id"))
+
+
+def list_alerts(repository: str, ref: str, token: str, states=("open", "dismissed")) -> list[dict]:
     alerts = []
-    for state in ("open", "dismissed"):
+    for state in states:
         page = 1
         while True:
             batch = request("GET", f"/repos/{repository}/code-scanning/alerts?tool_name=CodeQL"
-                            f"&state={state}&ref={ref}&per_page=100&page={page}", token)
+                            f"&state={state}{f'&ref={ref}' if ref else ''}&per_page=100&page={page}", token)
             alerts += batch
             if len(batch) < 100:
                 break
@@ -173,12 +177,17 @@ def run_dismiss(args, entries: dict) -> int:
     if approved is not None:
         if not alerts:
             raise ValueError(f"nothing dismissed: GitHub lists no CodeQL alerts for {ref}")
-        seen = {(((alert.get("most_recent_instance") or {}).get("location") or {}).get("path"),
-                 (alert.get("rule") or {}).get("id")) for alert in alerts}
+        seen = {key_of(alert) for alert in alerts}
         blocked = {key for key, _ in skipped}
         problems = [f"{path} {rule}: " + ("not found" if (path, rule) not in seen else "more than the recorded count")
                     for path, rule in sorted(approved) if (path, rule) not in seen or (path, rule) in blocked]
         if problems:
+            # Where GitHub does hold the missing ones, on any ref and in any state.
+            for alert in list_alerts(args.repository, "", token, ("open", "dismissed", "fixed")):
+                if key_of(alert) in approved - seen:
+                    latest = alert["most_recent_instance"]
+                    print(f"elsewhere: #{alert['number']} {' '.join(key_of(alert))}: {alert['state']}, "
+                          f"last seen {latest.get('state')} on {latest.get('ref')}")
             raise ValueError(f"nothing dismissed on {ref}: " + "; ".join(problems))
         dismissals = [(number, entry) for number, entry in dismissals if (entry["path"], entry["rule"]) in approved]
         skipped = []
