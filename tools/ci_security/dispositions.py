@@ -188,17 +188,21 @@ def run_dismiss(args, entries: dict) -> int:
                     latest = alert["most_recent_instance"]
                     print(f"elsewhere: #{alert['number']} {' '.join(key_of(alert))}: {alert['state']}, "
                           f"last seen {latest.get('state')} on {latest.get('ref')}")
-            for number in (339, 351):  # Temporary: these are approved alerts.
-                base = f"/repos/{args.repository}/code-scanning/alerts"
-                one = request("GET", f"{base}/{number}", token)
-                print("diagnose", number, {k: one.get(k) for k in ("state", "created_at", "updated_at", "fixed_at",
-                                                                 "dismissed_at", "dismissed_reason")})
-                for instance in request("GET", f"{base}/{number}/instances?per_page=100", token):
-                    print("diagnose instance", number, instance.get("ref"), instance.get("state"),
-                          instance.get("commit_sha"), instance.get("category"))
-                for query in (f"ref={ref}", "ref=refs/heads/fitment", "ref=refs/heads/dev-daily", "", "state=open"):
-                    pages = [request("GET", f"{base}?per_page=100&page={page}&{query}", token) for page in range(1, 8)]
-                    print("diagnose query", repr(query), number in {alert["number"] for page in pages for alert in page})
+            base = f"/repos/{args.repository}/code-scanning"  # Temporary: why main does not show them.
+            for branch in ("main", "fitment"):
+                for one in request("GET", f"{base}/analyses?ref=refs/heads/{branch}&per_page=60", token):
+                    if "javascript" in (one.get("category") or "") and "language:" in one["category"]:
+                        print("diagnose analysis", branch, one["commit_sha"][:10], one["created_at"], one["category"],
+                              one["results_count"] > 0, repr(one.get("error")), repr(one.get("warning")))
+            for query in ("ref=refs/heads/fitment&state=open", "ref=refs/heads/fitment&state=open&tool_name=CodeQL"):
+                pages = [request("GET", f"{base}/alerts?per_page=100&page={page}&{query}", token) for page in range(1, 8)]
+                print("diagnose query", query, [n for n in (339, 351) if n in {a["number"] for p in pages for a in p}])
+            pages = [request("GET", f"{base}/alerts?per_page=100&page={page}&ref=refs/heads/main", token)
+                     for page in range(1, 8)]
+            shown = {key_of(alert) for page in pages for alert in page}
+            recorded = [key for key in entries if key[1].startswith("js/")]
+            print("diagnose main shows a recorded js key:", any(key in shown for key in recorded),
+                  "all:", all(key in shown for key in recorded))
             raise ValueError(f"nothing dismissed on {ref}: " + "; ".join(problems))
         dismissals = [(number, entry) for number, entry in dismissals if (entry["path"], entry["rule"]) in approved]
         skipped = []
