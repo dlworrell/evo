@@ -188,11 +188,17 @@ def run_dismiss(args, entries: dict) -> int:
                     latest = alert["most_recent_instance"]
                     print(f"elsewhere: #{alert['number']} {' '.join(key_of(alert))}: {alert['state']}, "
                           f"last seen {latest.get('state')} on {latest.get('ref')}")
-            for number in (339, 340, 341, 351):  # Temporary: these are approved alerts.
-                one = request("GET", f"/repos/{args.repository}/code-scanning/alerts/{number}", token)
-                print("diagnose", number, one["state"], one["rule"].get("id"), one["tool"], key_of(one),
-                      one["most_recent_instance"].get("ref"), one["most_recent_instance"].get("category"),
-                      number in {alert["number"] for alert in alerts})
+            for number in (339, 351):  # Temporary: these are approved alerts.
+                base = f"/repos/{args.repository}/code-scanning/alerts"
+                one = request("GET", f"{base}/{number}", token)
+                print("diagnose", number, {k: one.get(k) for k in ("state", "created_at", "updated_at", "fixed_at",
+                                                                 "dismissed_at", "dismissed_reason")})
+                for instance in request("GET", f"{base}/{number}/instances?per_page=100", token):
+                    print("diagnose instance", number, instance.get("ref"), instance.get("state"),
+                          instance.get("commit_sha"), instance.get("category"))
+                for query in (f"ref={ref}", "ref=refs/heads/fitment", "ref=refs/heads/dev-daily", "", "state=open"):
+                    pages = [request("GET", f"{base}?per_page=100&page={page}&{query}", token) for page in range(1, 8)]
+                    print("diagnose query", repr(query), number in {alert["number"] for page in pages for alert in page})
             raise ValueError(f"nothing dismissed on {ref}: " + "; ".join(problems))
         dismissals = [(number, entry) for number, entry in dismissals if (entry["path"], entry["rule"]) in approved]
         skipped = []
