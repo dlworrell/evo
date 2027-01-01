@@ -285,6 +285,13 @@ its alerts and changed nothing. The file now names a branch that is scanned on
 every push: `main`, `fitment` or `dev-daily`. An approved alert that is already
 dismissed counts as done, so a run that stopped partway can be repeated.
 
+The run after that correction also found nothing. GitHub had failed to process
+the JavaScript results of `main` ("Unknown Error" on the analysis), while the
+job that uploaded them passed. The file now names `fitment`, which holds the
+alerts. A pull request that changes the file first shows, with read access
+only, what its merge will dismiss. When an alert is missing, the run also names
+the scanned branches that do show it.
+
 ## Amendment 5 (2026-12-31): a push to fitment scans every language
 
 Status: Proposed. The owner accepts it by merging the pull request that adds it.

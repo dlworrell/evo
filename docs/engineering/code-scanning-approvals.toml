@@ -5,7 +5,7 @@
 schema = "evo.code-scanning-approvals.v1"
 
 # The scanned branch that shows the alerts. The pull request shows the plan first.
-ref = "refs/heads/main"
+ref = "refs/heads/fitment"
 
 [[alert]]
 path = "rea/scripts/verify-real-ghidra-decompile-timeout.mjs"

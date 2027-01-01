@@ -115,10 +115,11 @@ def plan(entries: dict, alerts: list[dict]) -> tuple[list[tuple[int, dict]], lis
         groups[key_of(alert)].append(alert)
     dismissals, skipped = [], []
     for key, group in sorted(groups.items(), key=str):
-        opened = [alert["number"] for alert in group if alert["state"] == "open"]
+        opened = [alert["number"] for alert in group if alert["state"] != "dismissed"]
         if not opened:
             continue
         entry = entries.get(key)
+        # An alert that main has never shown has no state of its own (null), and counts as open.
         # Dismissed alerts use up the count, so a new alert cannot take their place.
         if entry is None or len(group) > entry["count"]:
             skipped.append((key, opened))
@@ -141,13 +142,13 @@ def key_of(alert: dict) -> tuple:
             (alert.get("rule") or {}).get("id"))
 
 
-def list_alerts(repository: str, ref: str, token: str, states=("open", "dismissed")) -> list[dict]:
+def list_alerts(repository: str, ref: str, token: str) -> list[dict]:
     alerts = []
-    for state in states:
+    for state in ("open", "dismissed"):
         page = 1
         while True:
             batch = request("GET", f"/repos/{repository}/code-scanning/alerts?tool_name=CodeQL"
-                            f"&state={state}{f'&ref={ref}' if ref else ''}&per_page=100&page={page}", token)
+                            f"&state={state}&ref={ref}&per_page=100&page={page}", token)
             alerts += batch
             if len(batch) < 100:
                 break
@@ -182,27 +183,11 @@ def run_dismiss(args, entries: dict) -> int:
         problems = [f"{path} {rule}: " + ("not found" if (path, rule) not in seen else "more than the recorded count")
                     for path, rule in sorted(approved) if (path, rule) not in seen or (path, rule) in blocked]
         if problems:
-            # Where GitHub does hold the missing ones, on any ref and in any state.
-            for alert in list_alerts(args.repository, "", token, ("open", "dismissed", "fixed")):
-                if key_of(alert) in approved - seen:
-                    latest = alert["most_recent_instance"]
-                    print(f"elsewhere: #{alert['number']} {' '.join(key_of(alert))}: {alert['state']}, "
-                          f"last seen {latest.get('state')} on {latest.get('ref')}")
-            base = f"/repos/{args.repository}/code-scanning"  # Temporary: why main does not show them.
-            for branch in ("main", "fitment"):
-                for one in request("GET", f"{base}/analyses?ref=refs/heads/{branch}&per_page=60", token):
-                    if "javascript" in (one.get("category") or "") and "language:" in one["category"]:
-                        print("diagnose analysis", branch, one["commit_sha"][:10], one["created_at"], one["category"],
-                              one["results_count"] > 0, repr(one.get("error")), repr(one.get("warning")))
-            for query in ("ref=refs/heads/fitment&state=open", "ref=refs/heads/fitment&state=open&tool_name=CodeQL"):
-                pages = [request("GET", f"{base}/alerts?per_page=100&page={page}&{query}", token) for page in range(1, 8)]
-                print("diagnose query", query, [n for n in (339, 351) if n in {a["number"] for p in pages for a in p}])
-            pages = [request("GET", f"{base}/alerts?per_page=100&page={page}&ref=refs/heads/main", token)
-                     for page in range(1, 8)]
-            shown = {key_of(alert) for page in pages for alert in page}
-            recorded = [key for key in entries if key[1].startswith("js/")]
-            print("diagnose main shows a recorded js key:", any(key in shown for key in recorded),
-                  "all:", all(key in shown for key in recorded))
+            for other in SCANNED_REFS:
+                if other != ref:
+                    there = {key_of(alert) for alert in list_alerts(args.repository, other, token)}
+                    for path, rule in sorted((approved - seen) & there):
+                        print(f"found on {other}: {path} {rule}")
             raise ValueError(f"nothing dismissed on {ref}: " + "; ".join(problems))
         dismissals = [(number, entry) for number, entry in dismissals if (entry["path"], entry["rule"]) in approved]
         skipped = []
