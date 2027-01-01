@@ -188,6 +188,11 @@ def run_dismiss(args, entries: dict) -> int:
                     latest = alert["most_recent_instance"]
                     print(f"elsewhere: #{alert['number']} {' '.join(key_of(alert))}: {alert['state']}, "
                           f"last seen {latest.get('state')} on {latest.get('ref')}")
+            for number in (339, 340, 341, 351):  # Temporary: these are approved alerts.
+                one = request("GET", f"/repos/{args.repository}/code-scanning/alerts/{number}", token)
+                print("diagnose", number, one["state"], one["rule"].get("id"), one["tool"], key_of(one),
+                      one["most_recent_instance"].get("ref"), one["most_recent_instance"].get("category"),
+                      number in {alert["number"] for alert in alerts})
             raise ValueError(f"nothing dismissed on {ref}: " + "; ".join(problems))
         dismissals = [(number, entry) for number, entry in dismissals if (entry["path"], entry["rule"]) in approved]
         skipped = []
