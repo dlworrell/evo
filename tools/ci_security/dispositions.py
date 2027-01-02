@@ -72,6 +72,9 @@ def load(path: Path = DISPOSITIONS, waivers: Path = WAIVERS, root: Path = ROOT) 
         comment = entry.get("comment")
         if not isinstance(comment, str) or not comment.strip() or len(comment) > COMMENT_LIMIT:
             raise ValueError(f"{name}: a comment of 1 to {COMMENT_LIMIT} characters is required")
+        gone = entry.get("gone", [])
+        if not isinstance(gone, list) or not all(type(number) is int and number > 0 for number in gone):
+            raise ValueError(f"{name}: gone must list alert numbers")
         waiver = entry.get("waiver")
         if (entry["reason"] == WONT_FIX) != (waiver is not None):
             raise ValueError(f"{name}: a waiver is required for, and only for, \"{WONT_FIX}\"")
@@ -123,7 +126,10 @@ def plan(entries: dict, alerts: list[dict]) -> tuple[list[tuple[int, dict]], lis
         entry = entries.get(key)
         # An alert that main has never shown has no state of its own (null), and counts as open.
         # Dismissed alerts use up the count, so a new alert cannot take their place.
-        if entry is None or len(group) > entry["count"]:
+        # Those that the entry names as gone no longer match any code, so they do not.
+        gone = (entry or {}).get("gone", [])
+        present = [alert for alert in group if alert["state"] != "dismissed" or alert["number"] not in gone]
+        if entry is None or len(present) > entry["count"]:
             skipped.append((key, opened))
         else:
             dismissals += [(number, entry) for number in opened]
