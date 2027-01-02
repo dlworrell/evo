@@ -22,6 +22,8 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dispositions as dp  # noqa: E402
 
+dp.WRITE_PAUSE = 0
+
 GOOD = {"path": "a.js", "rule": "js/x", "count": 2, "reason": "used in tests", "comment": "A test."}
 
 

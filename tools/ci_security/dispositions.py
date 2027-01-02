@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import tomllib
 import urllib.error
 import urllib.request
@@ -45,6 +46,7 @@ WONT_FIX = "won't fix"
 REASONS = ("false positive", "used in tests", WONT_FIX)
 COMMENT_LIMIT = 280  # GitHub's limit for dismissed_comment
 API = "https://api.github.com"
+WRITE_PAUSE = 1  # seconds; GitHub asks for a pause between writes
 
 
 def load(path: Path = DISPOSITIONS, waivers: Path = WAIVERS, root: Path = ROOT) -> dict[tuple[str, str], dict]:
@@ -200,6 +202,7 @@ def run_dismiss(args, entries: dict) -> int:
             request("PATCH", f"/repos/{args.repository}/code-scanning/alerts/{number}", token,
                     {"state": "dismissed", "dismissed_reason": entry["reason"],
                      "dismissed_comment": entry["comment"]})
+            time.sleep(WRITE_PAUSE)
     print(f"{len(dismissals)} alert(s) {'dismissed' if args.apply else 'would be dismissed'}, "
           f"{sum(len(numbers) for _, numbers in skipped)} left open.")
     return 0
