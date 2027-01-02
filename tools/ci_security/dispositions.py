@@ -185,6 +185,10 @@ def run_dismiss(args, entries: dict) -> int:
         problems = [f"{path} {rule}: " + ("not found" if (path, rule) not in seen else "more than the recorded count")
                     for path, rule in sorted(approved) if (path, rule) not in seen or (path, rule) in blocked]
         if problems:
+            for alert in alerts:
+                if key_of(alert) in approved & blocked:
+                    print(f"more than recorded: #{alert['number']} {' '.join(key_of(alert))}: {alert['state']}, "
+                          f"{alert['most_recent_instance'].get('state')} on {ref}")
             for other in SCANNED_REFS:
                 if other != ref:
                     there = {key_of(alert) for alert in list_alerts(args.repository, other, token)}
