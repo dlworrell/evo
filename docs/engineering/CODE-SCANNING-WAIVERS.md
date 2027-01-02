@@ -10,12 +10,11 @@ path, rule and count in
 [`code-scanning-dispositions.toml`](code-scanning-dispositions.toml), and each
 of its "won't fix" entries names one waiver here.
 
-Status: **proposed**. The owner approves the waivers by running the
-"Code scanning dispositions" workflow with `apply` turned on. That run dismisses
-the listed alerts on `main`, with these reasons. Until then the alerts stay
-open. Merging `code-scanning-approvals.toml` into `dev-daily` approves the
-waivers of the alerts it names, and dismisses those. A waiver covers only the count in the list: one more alert of the same
-kind in the same file stays open.
+Status: **approved**. The owner approved every waiver on 2027-01-02 by merging
+#317 and #318, which named all the listed alerts in
+`code-scanning-approvals.toml`. A new waiver is proposed until the owner merges
+its alerts into that list on `dev-daily`. A waiver covers only the count in the
+list: one more alert of the same kind in the same file stays open.
 
 These waivers are separate from [`AES-SEC-001-waivers.md`](AES-SEC-001-waivers.md),
 which covers the secure C and C++ rules and has no approved waiver.
