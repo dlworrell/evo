@@ -55,6 +55,13 @@ class Compare(unittest.TestCase):
             self.new["core"]["structs"]["evo_config"]["fields"] = fields
             self.assertEqual(self.level(), "breaking")
 
+    def test_layout_only_change_breaks(self):
+        for key in ("size", "alignment", "offset"):
+            self.new = copy.deepcopy(RECORDED)
+            struct = self.new["core"]["structs"]["evo_config"]
+            (struct["fields"][-1] if key == "offset" else struct)[key] += 8
+            self.assertEqual(self.level(), "breaking", key)
+
     def test_function_callback_macro_and_enum_changes_break(self):
         for table in ("functions", "callbacks", "macros"):
             new = copy.deepcopy(RECORDED)

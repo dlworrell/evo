@@ -4,12 +4,40 @@
 # code-scanning-dispositions.toml records for the same path and rule.
 schema = "evo.code-scanning-approvals.v1"
 
-# The release that the alerts block: https://github.com/dlworrell/evo/pull/295
-ref = "refs/pull/295/merge"
+# The scanned branch that shows the alerts. The pull request shows the plan first.
+ref = "refs/heads/fitment"
+
+[[alert]]
+path = "rea/bridge/ghidra/ReaGhidraBridge.java"
+rule = "java/regex-injection"
+
+[[alert]]
+path = "rea/scripts/build-windows-native.mjs"
+rule = "js/http-to-file-access"
+
+[[alert]]
+path = "rea/scripts/ci/npm-release.mjs"
+rule = "js/file-access-to-http"
+
+[[alert]]
+path = "rea/scripts/generate-wpf-baml-known-types.mjs"
+rule = "js/http-to-file-access"
 
 [[alert]]
 path = "rea/scripts/verify-real-ghidra-decompile-timeout.mjs"
 rule = "js/clear-text-logging"
+
+[[alert]]
+path = "rea/scripts/verify/clients/anthropic-model-fixture.mjs"
+rule = "js/http-to-file-access"
+
+[[alert]]
+path = "rea/scripts/verify/clients/gemini-model-fixture.mjs"
+rule = "js/http-to-file-access"
+
+[[alert]]
+path = "rea/scripts/verify/clients/model-fixture.mjs"
+rule = "js/http-to-file-access"
 
 [[alert]]
 path = "rea/src/application/ClientRegistrationIdentity.ts"
@@ -40,9 +68,605 @@ path = "rea/src/artifacts/HexRecordArtifactReader.test.ts"
 rule = "js/file-system-race"
 
 [[alert]]
+path = "rea/src/cli/updateNotice.ts"
+rule = "js/http-to-file-access"
+
+[[alert]]
 path = "rea/src/domain/analysisErrorPresentation.ts"
+rule = "js/user-controlled-bypass"
+
+[[alert]]
+path = "rea/src/domain/analysisView/artifactInventoryView.ts"
+rule = "js/unvalidated-dynamic-method-call"
+
+[[alert]]
+path = "rea/src/domain/desktop/appTaskDraftLineGuards.ts"
+rule = "js/incomplete-multi-character-sanitization"
+
+[[alert]]
+path = "rea/src/domain/propertyListXmlText.ts"
+rule = "js/user-controlled-bypass"
+
+[[alert]]
+path = "rea/src/dotnet/ManagedSnapshot.ts"
+rule = "js/user-controlled-bypass"
+
+[[alert]]
+path = "rea/src/filesystem/RegularFile.ts"
+rule = "js/insecure-temporary-file"
+
+[[alert]]
+path = "rea/src/filesystem/callerPath.ts"
+rule = "js/shell-command-constructed-from-input"
+
+[[alert]]
+path = "rea/src/flutter/FlutterBuildProvider.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/src/ghidra/GhidraClient.ts"
+rule = "js/user-controlled-bypass"
+
+[[alert]]
+path = "rea/src/ghidra/GhidraInventoryValues.test.ts"
+rule = "js/incomplete-sanitization"
+
+[[alert]]
+path = "rea/src/hopper/HopperFileOffset.ts"
+rule = "js/insecure-temporary-file"
+
+[[alert]]
+path = "rea/src/native/SignatureTargetBinding.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/src/process/AubeBinShim.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/src/process/ExecFileOutput.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/src/process/RegexMatcher.test.ts"
+rule = "js/redos"
+
+[[alert]]
+path = "rea/src/process/capture/FilesystemSnapshot.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/src/resources/SafeOutputTree.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/src/windows/WindowsPrivateRuntime.ts"
+rule = "js/user-controlled-bypass"
+
+[[alert]]
+path = "rea/tests/acceptance/applications/applicationWorkflowCli.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/acceptance/setup/hermesClientSetup.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/acceptance/setup/launchEnvironmentDiagnostics.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/acceptance/setup/qwenProfileSetup.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/android/androidMappingFile.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/binaryDiagnostics/recordedCrashProvider.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/browser/browserProcessStartup.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/boundary/browser/sazWebCapture.test.ts"
+rule = "js/insufficient-password-hash"
+
+[[alert]]
+path = "rea/tests/boundary/cli/ampRegistrationPreservation.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/cli/cliRetainedEvidence.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/cli/cliSetup.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/boundary/cli/cliSetup.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/cli/clientProfileLifecycle.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/cli/clientProfiles.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/cli/defaultAmpRegistration.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/cli/dispatcher.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/boundary/cli/environmentBundleDestinationCli.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/cli/environmentExportInputsCli.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/cli/javascriptBundlerRuntimeScopes.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/boundary/cli/mcpAddClientPolicy.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/cli/mcpAddDiscovery.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/cli/mcpAddOptionValidation.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/cli/nativeSignatureCli.test.ts"
+rule = "js/incomplete-sanitization"
+
+[[alert]]
+path = "rea/tests/boundary/cli/setupToolCatalog.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/analysisSnapshot.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/aubeBinShimRegistration.test.ts"
+rule = "js/indirect-command-line-injection"
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/aubeBinShimRegistration.test.ts"
+rule = "js/shell-command-injection-from-environment"
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/boundedFileBytes.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/ciChangeScope.test.ts"
+rule = "js/redos"
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/clientConfigurationTransactions.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/directoryArtifactReaderOpen.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/dotnetBundleArtifacts.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/electronFileScope.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/flutterBuildProvider.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/inesArtifact.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/filesystem/zip64LeadingBytes.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/javascript/mainModuleSource.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/boundary/mcp/deferredRuntime.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/boundary/mcp/selectedSnapshotCleanupMcp.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/mcp/successEvidenceLifecycleMcp.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/process/adbDescriptorPressure.test.ts"
+rule = "js/shell-command-injection-from-environment"
+
+[[alert]]
+path = "rea/tests/boundary/process/gpuDescriptorPressure.test.ts"
+rule = "js/shell-command-injection-from-environment"
+
+[[alert]]
+path = "rea/tests/boundary/process/ownedDebuggerSession.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/boundary/process/packageUpdateRegistryFailure.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/boundary/process/processFilesystemCoverageAdapters.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/process/regexMatcher.test.ts"
+rule = "js/redos"
+
+[[alert]]
+path = "rea/tests/boundary/process/verifierCommandSemantics.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/providers/hopper/hopperClient.helperFailure.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/boundary/providers/hopper/linuxPrivateDisplay.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/boundary/providers/kuna/kunaQueryWork.test.ts"
+rule = "js/redos"
+
+[[alert]]
+path = "rea/tests/boundary/providers/native/lldbCallTracerFailures.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/providers/native/nativeSignatureTargetBinding.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/boundary/sqlite/sqliteDatabaseProvider.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/boundary/sqlite/sqliteDatabaseSnapshot.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/composition/directAnalysisCleanup.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/conformance/ghidra/riscv-checks.mjs"
+rule = "js/incomplete-multi-character-sanitization"
+
+[[alert]]
+path = "rea/tests/conformance/package/conformanceFixtureVerifier.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/conformance/readiness/javascript-cli/index.js"
+rule = "js/reflected-xss"
+
+[[alert]]
+path = "rea/tests/fixtures/apktoolProcessTree.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/fixtures/fakeAgentEnvComputer.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/fixtures/fakeCommandNotes.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/fixtures/fakeHopper.mjs"
+rule = "js/resource-exhaustion"
+
+[[alert]]
+path = "rea/tests/fixtures/fakeHopper.mjs"
 rule = "js/user-controlled-bypass"
 
 [[alert]]
 path = "rea/tests/fixtures/idaVerifierCleanup.mjs"
 rule = "js/clear-text-logging"
+
+[[alert]]
+path = "rea/tests/fixtures/javascriptMetroContext.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/process-global/artifactFileSourceLifecycle.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/process-global/gpuFileLifetime.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/process-global/portableCommand.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/process-global/processObservationCommandFinalization.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/tests/process-global/referenceSourceCancellation.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/process-global/safeOutputTreeUnicode.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/process-global/setupConfigurationConflicts.test.ts"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/tests/process-global/updateMaintenance.test.ts"
+rule = "js/bad-code-sanitization"
+
+[[alert]]
+path = "rea/third_party/binwalk/src/structures/common.rs"
+rule = "rust/cleartext-logging"
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/pwndbg/dbg_mod/gdb/__init__.py"
+rule = "py/incomplete-url-substring-sanitization"
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/pwndbg/dbg_mod/lldb/__init__.py"
+rule = "py/incomplete-url-substring-sanitization"
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/tests/binaries/host/heap_bugs.x86-64.c"
+rule = "cpp/double-free"
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/tests/binaries/host/heap_bugs.x86-64.c"
+rule = "cpp/use-after-free"
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/tests/binaries/host/heap_bugs.x86-64.c"
+rule = "cpp/world-writable-file-creation"
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/tests/library/gdb/tests/test_attachp.py"
+rule = "py/insecure-temporary-file"
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/tests/library/gdb/tests/test_command_vmmap.py"
+rule = "py/insecure-temporary-file"
+
+[[alert]]
+path = "rea/third_party/pwndbg/pwndbg/tests/unit_tests/test_which.py"
+rule = "py/overly-permissive-file"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/adb/adb.py"
+rule = "py/shell-command-constructed-from-input"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/asm.py"
+rule = "py/overly-permissive-file"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/data/elf/ret2dlresolve/vuln.c"
+rule = "cpp/static-buffer-overflow"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/elf/elf.py"
+rule = "py/overly-permissive-file"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/elf/elf.py"
+rule = "py/shell-command-constructed-from-input"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/filesystem/path.py"
+rule = "py/insecure-temporary-file"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/gdb.py"
+rule = "py/shell-command-constructed-from-input"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/tubes/process.py"
+rule = "py/shell-command-constructed-from-input"
+
+[[alert]]
+path = "rea/third_party/pwntools/pwntools/pwnlib/tubes/ssh.py"
+rule = "py/paramiko-missing-host-key-validation"
+
+[[alert]]
+path = "rea/third_party/unblob/.github/actions/setup-dependencies/action.yml"
+rule = "actions/code-injection/medium"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/.github/actions/release-archive/action.yml"
+rule = "actions/code-injection/medium"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/.github/actions/release-archive/action.yml"
+rule = "actions/unpinned-tag"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/docs/demo/wat2wasm/worker.js"
+rule = "js/code-injection"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/docs/demo/wat2wasm/worker.js"
+rule = "js/missing-origin-check"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/src/common.cc"
+rule = "cpp/toctou-race-condition"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/src/stream.cc"
+rule = "cpp/world-writable-file-creation"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/third_party/gtest/googletest/src/gtest.cc"
+rule = "cpp/path-injection"
+
+[[alert]]
+path = "rea/third_party/wabt/wabt/third_party/ply/doc/makedoc.py"
+rule = "py/redos"
+
+[[alert]]
+path = "rea/third_party/wakaru/playground/src/lib/share.test.ts"
+rule = "js/incomplete-sanitization"
+
+[[alert]]
+path = "rea/third_party/wakaru/playground/src/producer/worker.ts"
+rule = "js/missing-origin-check"
+
+[[alert]]
+path = "rea/third_party/wakaru/playground/src/wasm/worker.ts"
+rule = "js/missing-origin-check"
+
+[[alert]]
+path = "rea/third_party/wakaru/scripts/correctness/test262-roundtrip.mjs"
+rule = "js/file-system-race"
+
+[[alert]]
+path = "rea/third_party/wakaru/scripts/correctness/test262-roundtrip.mjs"
+rule = "js/shell-command-injection-from-environment"
+
+[[alert]]
+path = "rea/third_party/wakaru/scripts/repro/vue-public-corpus/run.mjs"
+rule = "js/indirect-command-line-injection"
+
+[[alert]]
+path = "rea/third_party/wakaru/scripts/repro/vue-public-corpus/run.mjs"
+rule = "js/shell-command-injection-from-environment"
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/client-side-unvalidated-url-redirection"
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/incomplete-sanitization"
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/prototype-polluting-assignment"
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/remote-property-injection"
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/unsafe-dynamic-method-access"
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/unvalidated-dynamic-method-call"
+
+[[alert]]
+path = "rea/third_party/wakaru/testcases/webpack5/dist/modules.js"
+rule = "js/xss"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/docs/src/assets/search.js"
+rule = "js/xss-through-dom"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/examples/contrib/webscanner_helper/test_urlindex.py"
+rule = "py/incomplete-url-substring-sanitization"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/examples/contrib/webscanner_helper/test_urlinjection.py"
+rule = "py/incomplete-url-substring-sanitization"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/contentviews/_registry.py"
+rule = "py/log-injection"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/net/free_port.py"
+rule = "py/bind-socket-all-network-interfaces"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/net/tls.py"
+rule = "py/insecure-protocol"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/proxy/server.py"
+rule = "py/insecure-protocol"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/tools/web/app.py"
+rule = "py/log-injection"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/tools/web/app.py"
+rule = "py/stack-trace-exposure"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/mitmproxy/utils/htpasswd.py"
+rule = "py/weak-sensitive-data-hashing"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/test/mitmproxy/addons/test_asgiapp.py"
+rule = "py/reflective-xss"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/test/mitmproxy/addons/test_tlsconfig.py"
+rule = "py/insecure-protocol"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/test/mitmproxy/proxy/layers/test_tls.py"
+rule = "py/insecure-protocol"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/test/mitmproxy/tools/console/test_integration.py"
+rule = "py/incomplete-url-substring-sanitization"
+
+[[alert]]
+path = "rea/third_party/web-network-captures/mitmproxy/web/src/js/ducks/options.ts"
+rule = "js/remote-property-injection"
+
+[[alert]]
+path = "src/project_provider_sandbox.c"
+rule = "cpp/path-injection"
+
+[[alert]]
+path = "src/project_provider_sandbox.c"
+rule = "cpp/uncontrolled-process-operation"
+
+[[alert]]
+path = "tests/product_cli_test.c"
+rule = "cpp/world-writable-file-creation"

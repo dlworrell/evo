@@ -3,7 +3,8 @@
 # Every CodeQL alert that EVO does not fix has one entry here: which alert, how
 # many of them, the GitHub dismissal reason and why. The count is exact, so a
 # new alert in a listed file is not covered. "won't fix" also needs a waiver in
-# docs/engineering/CODE-SCANNING-WAIVERS.md.
+# docs/engineering/CODE-SCANNING-WAIVERS.md. "gone" names alerts dismissed earlier
+# whose code no longer exists, so they do not use up the count.
 #
 # tools/ci_security/dispositions.py checks this file against a scan. The
 # "Code scanning dispositions" workflow dismisses the listed alerts when the
@@ -22,6 +23,7 @@ waiver = "CSW-002"
 path = "rea/scripts/build-windows-native.mjs"
 rule = "js/http-to-file-access"
 count = 1
+gone = [208]
 reason = "won't fix"
 comment = "Writing a verified download to disk is this maintainer script's job. The archive must match its published SHA-256 before it is written."
 waiver = "CSW-003"

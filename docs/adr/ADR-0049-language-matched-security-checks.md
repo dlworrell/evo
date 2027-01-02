@@ -275,3 +275,42 @@ block a release to `main`. That left dismissing them by hand, one at a time.
 - An approval is a merged, signed commit that shows who approved what.
 - A merge made for another reason changes nothing, unless it changes this file.
 - Agents may prepare the file. They do not merge it.
+
+### Correction (2026-12-31)
+
+Item 1 said "names a pull request". That could not work for a release: under
+Amendment 2 the Security workflow skips pull requests into `fitment` and `main`,
+so their merge refs hold no alerts. The run for pull request 295 found none of
+its alerts and changed nothing. The file now names a branch that is scanned on
+every push: `main`, `fitment` or `dev-daily`. An approved alert that is already
+dismissed counts as done, so a run that stopped partway can be repeated.
+
+The run after that correction also found nothing. GitHub had failed to process
+the JavaScript results of `main` ("Unknown Error" on the analysis), while the
+job that uploaded them passed. The file now names `fitment`, which holds the
+alerts. A pull request that changes the file first shows, with read access
+only, what its merge will dismiss. When an alert is missing, the run also names
+the scanned branches that do show it.
+
+## Amendment 5 (2026-12-31): a push to fitment scans every language
+
+Status: Proposed. The owner accepts it by merging the pull request that adds it.
+
+### Context
+
+The checks follow the languages that a change touches. The last push to
+`fitment` before release 295 touched only Python and workflow files, so CodeQL
+skipped the other languages on that commit. GitHub then reported "6
+configurations not found" with a neutral result, and the release check read it
+as passing.
+
+### Decision
+
+A push to `fitment` runs CodeQL for every language in the repository, whatever
+it changed. Pull requests and pushes to `dev-daily` keep the changed languages
+only. A manual run of the workflow already scans every language.
+
+### Consequences
+
+- Each release candidate has a complete scan on its own commit.
+- A push to `fitment` waits for the slowest language, about half an hour.
