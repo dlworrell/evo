@@ -3,3 +3,4 @@ tests/fixtures/representative-c/helper.h
 tests/fixtures/representative-c/model.h
 tests/fixtures/representative-c/parts.h
 tests/fixtures/representative-c/wire_pins.c
+docs/engineering/release-proof/evolve/baseline/snapshot/*

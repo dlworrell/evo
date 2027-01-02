@@ -1,0 +1,13 @@
+{
+"schema":"catalyst.evo-project-recipe.v1",
+"schema_version":1,
+"baseline_fingerprint":"fnv1a64-v1:99d96a08ea6e4c41",
+"analysis_fingerprint":"fnv1a64-v1:84504fcee1f6774e",
+"catalogue":{"identity":"catalyst.evo.c.ast-transformations","version":2},
+"records":[
+{"identity":"record-000001","baseline_fingerprint":"fnv1a64-v1:99d96a08ea6e4c41","analysis_fingerprint":"fnv1a64-v1:84504fcee1f6774e","catalogue":{"identity":"catalyst.evo.c.ast-transformations","version":2},"target":{"location_identity":"clang-node-v1:wire_pins.c:469:2:catalyst.evo.c.constant-table-to-static","file":"wire_pins.c","line":469,"column":2,"end_line":469,"end_column":15,"kind":"spelling","spelling_identity":null},"transformation":{"identity":"catalyst.evo.c.constant-table-to-static","version":1},"parameters":[],"preconditions":["ast-provider-v1","automatic-const-integer-table","integer-constant-initializer","spelling-location-only","table-address-does-not-escape","target-free-of-comments"],"dependencies":[],"conflicts":[],"provenance":{"opportunity_rank":2,"compiler_records":["evo-eligibility-v1:wire_pins.c:469:2:catalyst.evo.c.constant-table-to-static"],"runtime_records":[]}},
+{"identity":"record-000002","baseline_fingerprint":"fnv1a64-v1:99d96a08ea6e4c41","analysis_fingerprint":"fnv1a64-v1:84504fcee1f6774e","catalogue":{"identity":"catalyst.evo.c.ast-transformations","version":2},"target":{"location_identity":"clang-node-v1:wire_pins.c:376:2:catalyst.evo.c.constant-table-to-static","file":"wire_pins.c","line":376,"column":2,"end_line":376,"end_column":15,"kind":"spelling","spelling_identity":null},"transformation":{"identity":"catalyst.evo.c.constant-table-to-static","version":1},"parameters":[],"preconditions":["ast-provider-v1","automatic-const-integer-table","integer-constant-initializer","spelling-location-only","table-address-does-not-escape","target-free-of-comments"],"dependencies":[],"conflicts":[],"provenance":{"opportunity_rank":1,"compiler_records":["evo-eligibility-v1:wire_pins.c:376:2:catalyst.evo.c.constant-table-to-static"],"runtime_records":[]}}
+],
+"human_readable_abstraction":{"reference_form":"canonical-json-record-array-and-direct-scans","projection":"embedded-canonical-json-and-derived-markdown","complete":true,"probabilistic_authority":false},
+"raw_source_bytes":false
+}

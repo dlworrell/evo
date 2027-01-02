@@ -1,0 +1,21 @@
+diff --git a/wire_pins.c b/wire_pins.c
+--- a/wire_pins.c
++++ b/wire_pins.c
+@@ -373,7 +373,7 @@
+ 
+ void fdev_macc_inbit(enum extra_wires wire, int* tile0_to_3, int* wire0_to_62)
+ {
+-	const int map[4*63] = {
++	static const int map[4*63] = {
+ 		// tile #3 (topmost)
+ 		 /* 0*/ 0, MW+MI_A12, 0, MW+MI_C43,
+ 		 /* 4*/ MW+MI_C40, 0, 0, MW+MI_A6,
+@@ -466,7 +466,7 @@
+ 
+ void fdev_macc_outbit(enum extra_wires wire, int* tile0_to_3, int* wire0_to_23)
+ {
+-	const int map[4*24] = {
++	static const int map[4*24] = {
+ 		// tile #3 (topmost)
+ 		 /* 0*/ MW+MO_P37, MW+MO_M33, MW+MO_P35, MW+MO_P41,
+ 		 /* 4*/ MW+MO_M34, MW+MO_P38, MW+MO_P44, MW+MO_M29,
