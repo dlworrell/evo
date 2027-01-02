@@ -1,7 +1,8 @@
-import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 
+import { readBoundedRegularFileSync } from "../filesystem/readBoundedRegularFileSync.js";
 import { PRODUCT_IDENTITY } from "../identity.js";
 import { isEnoentError } from "./ClientConfigPath.js";
 import { npxCache, packageRunnerSegments } from "./PackageRunnerCachePath.js";
@@ -36,10 +37,12 @@ const scriptPackageEvidence = (script: string): InstalledReaPackageEvidence => {
   const manifestPath = join(root, "package.json");
   let value: unknown;
   try {
-    const stat = statSync(manifestPath);
-    if (!stat.isFile() || stat.size > MAX_PACKAGE_MANIFEST_BYTES)
-      return "absent";
-    value = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const bytes = readBoundedRegularFileSync(
+      manifestPath,
+      MAX_PACKAGE_MANIFEST_BYTES,
+    );
+    if (bytes === undefined) return "absent";
+    value = JSON.parse(bytes.toString("utf8"));
   } catch (cause) {
     // No manifest means no installed package claims the script; one that
     // cannot be read or parsed leaves the package unresolved.

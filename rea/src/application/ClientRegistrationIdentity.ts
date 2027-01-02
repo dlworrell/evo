@@ -6,7 +6,6 @@ import {
   readFileSync,
   readlinkSync,
   realpathSync,
-  statSync,
 } from "node:fs";
 import { dirname, isAbsolute, join, posix, resolve, win32 } from "node:path";
 import {
@@ -32,6 +31,7 @@ import {
   isExecutableFileSync,
   isRegularFileSync,
 } from "../filesystem/regularFileProbe.js";
+import { readBoundedRegularFileSync } from "../filesystem/readBoundedRegularFileSync.js";
 import { PRODUCT_IDENTITY } from "../identity.js";
 import {
   aubeShimLauncher,
@@ -211,15 +211,10 @@ const readBoundedRegularFile = (
   maximumBytes: number,
 ): string | undefined => {
   try {
-    const stat = statSync(path);
-    if (!stat.isFile() || stat.size === 0 || stat.size > maximumBytes)
-      return undefined;
-    const contents = readFileSync(path, {
-      flag: constants.O_RDONLY | constants.O_NONBLOCK,
-    });
-    return contents.length <= maximumBytes
-      ? contents.toString("utf8")
-      : undefined;
+    const contents = readBoundedRegularFileSync(path, maximumBytes);
+    return contents === undefined || contents.length === 0
+      ? undefined
+      : contents.toString("utf8");
   } catch {
     return undefined;
   }
