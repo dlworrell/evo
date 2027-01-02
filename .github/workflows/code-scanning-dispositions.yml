@@ -6,7 +6,8 @@ name: Code scanning dispositions
 #
 # Merging a change to docs/engineering/code-scanning-approvals.toml into
 # dev-daily also starts it, for exactly the alerts named there (Amendment 4).
-# Then the owner needs neither the Security tab nor this form.
+# Then the owner needs neither the Security tab nor this form. A pull request that
+# changes the approvals file first shows the plan, with read access only.
 
 on:
   workflow_dispatch:
@@ -19,12 +20,15 @@ on:
   push:
     branches: [dev-daily]
     paths: [docs/engineering/code-scanning-approvals.toml]
+  pull_request:
+    branches: [dev-daily]
+    paths: [docs/engineering/code-scanning-approvals.toml]
 
 permissions:
   contents: read
 
 concurrency:
-  group: code-scanning-dispositions
+  group: code-scanning-dispositions${{ github.event_name == 'pull_request' && format('-{0}', github.ref) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -50,6 +54,24 @@ jobs:
           if [[ "$APPLY" == true ]]; then options+=(--apply); fi
           python3 tools/ci_security/dispositions.py dismiss --repository "$GITHUB_REPOSITORY" "${options[@]}" | tee plan.txt
           { echo '```'; cat plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  plan:
+    name: Plan the approved dismissals
+    # Not for forks: their code must not read alerts with this token.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show what the merge would dismiss
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/ci_security/dispositions.py dismiss --repository "$GITHUB_REPOSITORY" --approved
 
   approved:
     # A push to dev-daily is a merge that the owner made.
