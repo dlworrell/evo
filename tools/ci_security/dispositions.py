@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import tomllib
 import urllib.error
 import urllib.request
@@ -45,6 +46,7 @@ WONT_FIX = "won't fix"
 REASONS = ("false positive", "used in tests", WONT_FIX)
 COMMENT_LIMIT = 280  # GitHub's limit for dismissed_comment
 API = "https://api.github.com"
+WRITE_PAUSE = 1  # seconds; GitHub asks for a pause between writes
 
 
 def load(path: Path = DISPOSITIONS, waivers: Path = WAIVERS, root: Path = ROOT) -> dict[tuple[str, str], dict]:
@@ -70,6 +72,9 @@ def load(path: Path = DISPOSITIONS, waivers: Path = WAIVERS, root: Path = ROOT) 
         comment = entry.get("comment")
         if not isinstance(comment, str) or not comment.strip() or len(comment) > COMMENT_LIMIT:
             raise ValueError(f"{name}: a comment of 1 to {COMMENT_LIMIT} characters is required")
+        gone = entry.get("gone", [])
+        if not isinstance(gone, list) or not all(type(number) is int and number > 0 for number in gone):
+            raise ValueError(f"{name}: gone must list alert numbers")
         waiver = entry.get("waiver")
         if (entry["reason"] == WONT_FIX) != (waiver is not None):
             raise ValueError(f"{name}: a waiver is required for, and only for, \"{WONT_FIX}\"")
@@ -121,7 +126,10 @@ def plan(entries: dict, alerts: list[dict]) -> tuple[list[tuple[int, dict]], lis
         entry = entries.get(key)
         # An alert that main has never shown has no state of its own (null), and counts as open.
         # Dismissed alerts use up the count, so a new alert cannot take their place.
-        if entry is None or len(group) > entry["count"]:
+        # Those that the entry names as gone no longer match any code, so they do not.
+        gone = (entry or {}).get("gone", [])
+        present = [alert for alert in group if alert["state"] != "dismissed" or alert["number"] not in gone]
+        if entry is None or len(present) > entry["count"]:
             skipped.append((key, opened))
         else:
             dismissals += [(number, entry) for number in opened]
@@ -183,6 +191,10 @@ def run_dismiss(args, entries: dict) -> int:
         problems = [f"{path} {rule}: " + ("not found" if (path, rule) not in seen else "more than the recorded count")
                     for path, rule in sorted(approved) if (path, rule) not in seen or (path, rule) in blocked]
         if problems:
+            for alert in alerts:
+                if key_of(alert) in approved & blocked:
+                    print(f"more than recorded: #{alert['number']} {' '.join(key_of(alert))}: {alert['state']}, "
+                          f"{alert['most_recent_instance'].get('state')} on {ref}")
             for other in SCANNED_REFS:
                 if other != ref:
                     there = {key_of(alert) for alert in list_alerts(args.repository, other, token)}
@@ -200,6 +212,7 @@ def run_dismiss(args, entries: dict) -> int:
             request("PATCH", f"/repos/{args.repository}/code-scanning/alerts/{number}", token,
                     {"state": "dismissed", "dismissed_reason": entry["reason"],
                      "dismissed_comment": entry["comment"]})
+            time.sleep(WRITE_PAUSE)
     print(f"{len(dismissals)} alert(s) {'dismissed' if args.apply else 'would be dismissed'}, "
           f"{sum(len(numbers) for _, numbers in skipped)} left open.")
     return 0

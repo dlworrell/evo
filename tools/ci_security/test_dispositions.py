@@ -3,7 +3,7 @@
 D1 the repository's own list is valid;
 D2 a wrong reason, a long or empty comment, a missing file, a missing or needless waiver and a duplicate are refused;
 D3 a result without an entry, or beyond its entry's count, is reported; --strict makes that exit 1;
-D4 only alerts within an entry's count are dismissed, and dismissed alerts use up that count;
+D4 only alerts within an entry's count are dismissed, and dismissed alerts use up that count unless listed as gone;
 D5 nothing changes without --apply; with it, the reason and comment of the entry are sent;
 D6 --approved handles only the named alerts on the named scanned branch, counts one that is already dismissed as done,
    and stops before any change when one of them has no disposition, is not found or exceeds its count.
@@ -21,6 +21,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dispositions as dp  # noqa: E402
+
+dp.WRITE_PAUSE = 0
 
 GOOD = {"path": "a.js", "rule": "js/x", "count": 2, "reason": "used in tests", "comment": "A test."}
 
@@ -95,6 +97,11 @@ class DispositionsTest(unittest.TestCase):
         entries = self.load(GOOD)
         dismissals, skipped = dp.plan(entries, [alert(1), alert(2, "dismissed"), alert(3, rule="js/other")])
         self.assertEqual([number for number, _ in dismissals], [1])
+        one = {**GOOD, "count": 1}
+        for gone, state, expected in (([], "dismissed", []), ([2], "dismissed", [1]), ([2], "open", [])):
+            with self.subTest(gone=gone, state=state):
+                dismissals, _ = dp.plan(self.load({**one, "gone": gone}), [alert(1), alert(2, state)])
+                self.assertEqual([number for number, _ in dismissals], expected)
         self.assertEqual(skipped, [(("a.js", "js/other"), [3])])
         dismissals, skipped = dp.plan(entries, [alert(1, "dismissed"), alert(2, "dismissed"), alert(3)])
         self.assertEqual((dismissals, skipped), ([], [(("a.js", "js/x"), [3])]))
