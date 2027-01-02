@@ -112,14 +112,14 @@ def plan(entries: dict, alerts: list[dict]) -> tuple[list[tuple[int, dict]], lis
     """Open alerts to dismiss, and the paths and rules that hold more alerts than their entry."""
     groups = defaultdict(list)
     for alert in alerts:
-        path = ((alert.get("most_recent_instance") or {}).get("location") or {}).get("path")
-        groups[path, (alert.get("rule") or {}).get("id")].append(alert)
+        groups[key_of(alert)].append(alert)
     dismissals, skipped = [], []
     for key, group in sorted(groups.items(), key=str):
-        opened = [alert["number"] for alert in group if alert["state"] == "open"]
+        opened = [alert["number"] for alert in group if alert["state"] != "dismissed"]
         if not opened:
             continue
         entry = entries.get(key)
+        # An alert that main has never shown has no state of its own (null), and counts as open.
         # Dismissed alerts use up the count, so a new alert cannot take their place.
         if entry is None or len(group) > entry["count"]:
             skipped.append((key, opened))
@@ -135,6 +135,11 @@ def request(method: str, path: str, token: str, body: dict | None = None):
                  "X-GitHub-Api-Version": "2022-11-28"})
     with urllib.request.urlopen(call, timeout=60) as response:
         return json.load(response)
+
+
+def key_of(alert: dict) -> tuple:
+    return (((alert.get("most_recent_instance") or {}).get("location") or {}).get("path"),
+            (alert.get("rule") or {}).get("id"))
 
 
 def list_alerts(repository: str, ref: str, token: str) -> list[dict]:
@@ -173,12 +178,16 @@ def run_dismiss(args, entries: dict) -> int:
     if approved is not None:
         if not alerts:
             raise ValueError(f"nothing dismissed: GitHub lists no CodeQL alerts for {ref}")
-        seen = {(((alert.get("most_recent_instance") or {}).get("location") or {}).get("path"),
-                 (alert.get("rule") or {}).get("id")) for alert in alerts}
+        seen = {key_of(alert) for alert in alerts}
         blocked = {key for key, _ in skipped}
         problems = [f"{path} {rule}: " + ("not found" if (path, rule) not in seen else "more than the recorded count")
                     for path, rule in sorted(approved) if (path, rule) not in seen or (path, rule) in blocked]
         if problems:
+            for other in SCANNED_REFS:
+                if other != ref:
+                    there = {key_of(alert) for alert in list_alerts(args.repository, other, token)}
+                    for path, rule in sorted((approved - seen) & there):
+                        print(f"found on {other}: {path} {rule}")
             raise ValueError(f"nothing dismissed on {ref}: " + "; ".join(problems))
         dismissals = [(number, entry) for number, entry in dismissals if (entry["path"], entry["rule"]) in approved]
         skipped = []

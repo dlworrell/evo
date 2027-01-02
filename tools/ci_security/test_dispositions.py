@@ -141,13 +141,14 @@ class DispositionsTest(unittest.TestCase):
         other, done = alert(9, rule="js/other"), alert(6, state="dismissed")
         for found, code, numbers, message in (
                 ([alert(7), other], 0, [7], ""), ([alert(7), done], 0, [7], ""), ([done, other], 0, [], ""),
+                ([alert(7, state=None)], 0, [7], ""),
                 ([], 2, [], "lists no CodeQL alerts for refs/heads/main"), ([other], 2, [], "a.js js/x: not found"),
                 ([alert(7), alert(8), done], 2, [], "more than the recorded count")):
             calls = []
 
             def request(method, url, token, body=None):
                 calls.append((method, url))
-                return [item for item in found if f"state={item['state']}" in url]
+                return [item for item in found if f"state={item['state'] or 'open'}" in url]
 
             with self.subTest(numbers=numbers, message=message), mock.patch.object(dp, "load", return_value=entries), \
                     mock.patch.object(dp, "load_approvals", return_value=dp.load_approvals(entries, path)), \
