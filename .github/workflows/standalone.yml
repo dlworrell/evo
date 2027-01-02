@@ -35,7 +35,7 @@ jobs:
       - name: Test standalone package contents and failure behavior
         run: python3 -m unittest tests/test_standalone_package.py
       - name: Test the compatibility classes and archive inventory
-        run: python3 -m unittest tests/test_stability_baseline.py
+        run: python3 -m unittest tests/test_stability_baseline.py tests/test_release_proof.py
       - name: Require a version step for a changed interface
         # The first parent is the branch that this change merges into (EVO-005).
         run: |

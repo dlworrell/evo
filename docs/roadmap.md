@@ -69,9 +69,11 @@ foundation without claiming an installed CLI. Issue #67 fixes the command and
 configuration contract consumed by the next production-provider and installed
 application milestones.
 
-**#67 and #114 are complete. #93, #68 and #69 are implemented together under
-[ADR-0050](adr/ADR-0050-installed-evolution-and-evidence-bundle.md) and close when
-that change reaches the release branch.** The installed `evo` runs `analyze`,
+**#67, #114, #93, #68 and #69 are complete.** #93, #68 and #69 were implemented
+together under [ADR-0050](adr/ADR-0050-installed-evolution-and-evidence-bundle.md)
+and reached `main` with release #295. The
+[retained proof](engineering/release-proof/README.md) holds the optimized patch and
+its complete evidence. The installed `evo` runs `analyze`,
 `evolve`, `replay` and `report`, writes the sealed evidence bundle, and is proven
 on an oracle project and on an unmodified excerpt of fpgatools through both build
 frontends. An independent security and release review is still open. It does not hold

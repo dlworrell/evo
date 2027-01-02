@@ -548,6 +548,26 @@
       "reviewed_at": "2026-08-16",
       "reassess_after": "2027-08-16",
       "resolution_commit": null
+    },
+    {
+      "finding_id": "aes-sec-001:0e9513feb6dfe27e89a4a8e8bb20d9dd18d78ff1fd33764ad1cf8ec59be543e9",
+      "source_fingerprint": "sha256:6bc5975530570beb97d8891552387a4f3508a1a353d566aa701c237da7f795cc",
+      "path": "docs/engineering/release-proof/evolve/baseline/snapshot/helper.h",
+      "line": 29,
+      "symbol": "memset",
+      "classification": "approved-invariant",
+      "rationale": "Unmodified fpgatools header, kept as the source snapshot of the 1.0 release proof and sealed by its checksums. EVO does not compile it into any product. The CLEAR macro is defined but never used in the snapshot.",
+      "invariant": "CLEAR writes exactly sizeof(x) zero bytes to the object x itself, so the length always equals the destination size. It is ordinary initialization and not secret erasure.",
+      "evidence": [
+        "docs/engineering/release-proof/README.md",
+        "tests/test_release_proof.py",
+        "https://github.com/dlworrell/evo/issues/69"
+      ],
+      "owner": "dlworrell",
+      "reviewer": "claude-code (agent review; owner confirmation pending)",
+      "reviewed_at": "2027-01-02",
+      "reassess_after": "2027-07-02",
+      "resolution_commit": null
     }
   ]
 }
